@@ -1,35 +1,68 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { FloatingTabBar } from '@/src/components/navigation/floating-tab-bar';
+import { theme } from '@/src/constants/theme';
+import { useTranslation } from '@/src/i18n/use-translation';
+import { useCartStore } from '@/src/store/cartStore';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const cartCount = useCartStore((state) => state.items.length);
+  const { t } = useTranslation();
 
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
+        tabBarActiveTintColor: theme.colors.primaryLight,
+        tabBarInactiveTintColor: theme.colors.mutedBlue,
       }}>
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          title: t('tabs.home'),
+          tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name="home-variant" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="orders"
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          title: t('tabs.orders'),
+          tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name="clipboard-text" size={size} color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="favorites"
+        options={{
+          title: t('tabs.favorites'),
+          tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name="heart-outline" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="cart"
+        options={{
+          title: t('tabs.cart'),
+          tabBarBadge: cartCount > 0 ? cartCount : undefined,
+          tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name="cart" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: t('tabs.profile'),
+          tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name="account-circle" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="categories"
+        options={{
+          title: t('tabs.categories'),
+          href: null,
+        }}
+      />
+
     </Tabs>
   );
 }

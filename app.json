@@ -1,25 +1,29 @@
 {
   "expo": {
-    "name": "super3000-app",
-    "slug": "super3000-app",
+    "name": "Super 3000 Trade",
+    "slug": "super-3000-trade",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "super3000app",
-    "userInterfaceStyle": "automatic",
+    "scheme": "super3000trade",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0A1F3C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.aborafe.super3000trade"
     },
     "web": {
       "output": "static",
@@ -27,15 +31,23 @@
     },
     "plugins": [
       "expo-router",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Super 3000 Trade needs access to your photos to upload account verification documents.",
+          "cameraPermission": "Super 3000 Trade needs camera access to capture verification documents."
+        }
+      ],
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#0A1F3C",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#0A1F3C"
           }
         }
       ]
@@ -43,6 +55,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "8779bd1a-12ff-44e0-ba85-a6acbbb97ba1"
+      }
+    },
+    "owner": "aborafe"
   }
 }

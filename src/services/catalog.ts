@@ -1,0 +1,293 @@
+import { AxiosRequestConfig } from 'axios';
+
+import { listCategories, listProducts, getProduct, BackendCategory, BackendProduct } from '@/src/api';
+import { APP_CONFIG } from '@/src/constants/config';
+import { ServiceResult } from '@/src/services/api';
+import { withDelay } from '@/src/services/helpers';
+import { mockCategories, mockProducts } from '@/src/services/mock-data';
+import { Product, ProductCategory } from '@/src/types/product';
+
+interface ProductsQuery {
+  categoryId?: string;
+  query?: string;
+  page?: number;
+  pageSize?: number;
+  signal?: AbortSignal;
+}
+
+export interface PaginatedProducts {
+  items: Product[];
+  page: number;
+  pageSize: number;
+  total: number;
+  hasNextPage: boolean;
+  currentPage: number;
+  lastPage: number;
+}
+
+function filterProducts(products: Product[], params: ProductsQuery): Product[] {
+  const query = params.query?.trim().toLowerCase() ?? '';
+
+  return products.filter((product) => {
+    const matchesCategory = params.categoryId ? product.categoryId === params.categoryId : true;
+    if (!query) {
+      return matchesCategory;
+    }
+
+    return (
+      matchesCategory &&
+      (product.sku.toLowerCase().includes(query) ||
+        product.name.toLowerCase().includes(query) ||
+        product.brand.toLowerCase().includes(query))
+    );
+  });
+}
+
+function paginateProducts(items: Product[], page: number, pageSize: number): PaginatedProducts {
+  const start = (page - 1) * pageSize;
+  const pagedItems = items.slice(start, start + pageSize);
+  const lastPage = Math.max(1, Math.ceil(items.length / pageSize));
+
+  return {
+    items: pagedItems,
+    page,
+    pageSize,
+    total: items.length,
+    hasNextPage: page < lastPage,
+    currentPage: page,
+    lastPage,
+  };
+}
+
+function mapCategory(category: BackendCategory): ProductCategory {
+  const rawImage = typeof category.cover_image_url === 'string' ? category.cover_image_url.trim() : '';
+  const fallbackImage = typeof category.image_url === 'string' ? category.image_url.trim() : '';
+  const candidate = rawImage || fallbackImage;
+  let coverImageUrl: string | undefined;
+
+  if (candidate) {
+    if (/^(https?:|data:|file:|content:)/i.test(candidate)) {
+      coverImageUrl = candidate;
+    } else {
+      try {
+        const origin = new URL(APP_CONFIG.apiBaseUrl).origin;
+        coverImageUrl = candidate.startsWith('/')
+          ? `${origin}${candidate}`
+          : `${origin}/${candidate.replace(/^\/+/, '')}`;
+      } catch {
+        coverImageUrl = candidate;
+      }
+    }
+  }
+
+  return {
+    id: String(category.id),
+    name: category.name,
+    icon: category.icon || 'shape-outline',
+    accentColor: category.accentColor || '#1E5BB8',
+    coverImageUrl,
+  };
+}
+
+function placeholderImage(sku: string): string {
+  return `https://placehold.co/600x400/png?text=${encodeURIComponent(sku)}`;
+}
+
+function normalizeImageValue(value: unknown): string | null {
+  if (typeof value === 'string') {
+    const normalized = value.trim();
+    return normalized.length > 0 ? normalized : null;
+  }
+
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  const record = value as Record<string, unknown>;
+  const candidates = [
+    record.url,
+    record.image,
+    record.image_url,
+    record.cover_image_url,
+    record.path,
+    record.src,
+  ];
+
+  for (const candidate of candidates) {
+    const parsed = normalizeImageValue(candidate);
+    if (parsed) {
+      return parsed;
+    }
+  }
+
+  return null;
+}
+
+function uniqueImages(items: (string | null | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const item of items) {
+    const normalized = normalizeImageValue(item);
+    if (!normalized || seen.has(normalized)) {
+      continue;
+    }
+
+    seen.add(normalized);
+    output.push(normalized);
+  }
+
+  return output;
+}
+
+function parseImagesField(images: unknown): string[] {
+  if (!images) {
+    return [];
+  }
+
+  if (Array.isArray(images)) {
+    return uniqueImages(images.map((item) => normalizeImageValue(item)));
+  }
+
+  if (typeof images === 'string') {
+    const value = images.trim();
+    if (!value) {
+      return [];
+    }
+
+    if (value.startsWith('[') || value.startsWith('{')) {
+      try {
+        return parseImagesField(JSON.parse(value));
+      } catch {
+        // Fall through to direct URL parsing.
+      }
+    }
+
+    const single = normalizeImageValue(value);
+    return single ? [single] : [];
+  }
+
+  if (typeof images === 'object') {
+    const payload = images as Record<string, unknown>;
+    if (Array.isArray(payload.data)) {
+      return parseImagesField(payload.data);
+    }
+
+    const single = normalizeImageValue(payload);
+    return single ? [single] : [];
+  }
+
+  return [];
+}
+
+function mapProduct(product: BackendProduct): Product {
+  const basePrice = Number(product.price || 0);
+  const coverImageUrl = normalizeImageValue(product.cover_image_url) || normalizeImageValue(product.image_url) || placeholderImage(product.sku);
+  const images = uniqueImages([
+    coverImageUrl,
+    ...parseImagesField(product.images),
+    normalizeImageValue(product.image_url),
+  ]);
+
+  return {
+    id: String(product.id),
+    name: product.name,
+    brand: product.brand || 'Generic',
+    sku: product.sku,
+    description: product.description || '',
+    categoryId: String(product.category_id),
+    coverImageUrl,
+    images,
+    imageUrl: coverImageUrl,
+    unitLabel: product.unit_label || 'Unit',
+    stock: Number(product.stock_qty || 0),
+    featured: Boolean(product.featured),
+    bestSeller: Boolean(product.best_seller),
+    basePrice,
+    tierPricing: [{ minQty: 1, unitPrice: basePrice }],
+  };
+}
+
+export async function getCategories(): Promise<ServiceResult<ProductCategory[]>> {
+  if (APP_CONFIG.useMockApi) {
+    return {
+      data: await withDelay(mockCategories),
+      isMock: true,
+    };
+  }
+
+  const response = await listCategories();
+  const categories = response.items.map(mapCategory);
+
+  return {
+    data: categories,
+    isMock: false,
+  };
+}
+
+export async function getProductsByCategory(params: ProductsQuery): Promise<ServiceResult<PaginatedProducts>> {
+  const page = Math.max(params.page ?? 1, 1);
+  const pageSize = Math.max(params.pageSize ?? 20, 1);
+
+  if (APP_CONFIG.useMockApi) {
+    const filtered = filterProducts(mockProducts, params);
+    const paginated = paginateProducts(filtered, page, pageSize);
+
+    return {
+      data: await withDelay(paginated),
+      isMock: true,
+    };
+  }
+
+  const config: AxiosRequestConfig = {};
+  if (params.signal) {
+    config.signal = params.signal;
+  }
+
+  const response = await listProducts(
+    {
+      category_id: params.categoryId,
+      q: params.query,
+      page,
+      per_page: pageSize,
+    },
+    config,
+  );
+
+  const items = response.items.map(mapProduct);
+  const pagination = response.meta?.pagination;
+  const currentPage = pagination?.current_page ?? page;
+  const lastPage = pagination?.last_page ?? Math.max(1, Math.ceil((pagination?.total ?? items.length) / pageSize));
+  const total = pagination?.total ?? items.length;
+  const hasNextPage = currentPage < lastPage;
+
+  return {
+    data: {
+      items,
+      page: currentPage,
+      pageSize: pagination?.per_page ?? pageSize,
+      total,
+      hasNextPage,
+      currentPage,
+      lastPage,
+    },
+    isMock: false,
+  };
+}
+
+export async function getProductById(productId: string, signal?: AbortSignal): Promise<ServiceResult<Product | null>> {
+  if (APP_CONFIG.useMockApi) {
+    const product = mockProducts.find((item) => item.id === productId) ?? null;
+    return {
+      data: await withDelay(product),
+      isMock: true,
+    };
+  }
+
+  const response = await getProduct(productId, signal ? { signal } : undefined);
+
+  return {
+    data: response ? mapProduct(response) : null,
+    isMock: false,
+  };
+}

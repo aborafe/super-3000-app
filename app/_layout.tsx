@@ -1,24 +1,68 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
+import { Stack, router, usePathname, useSegments } from 'expo-router';
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+import { GlobalLoading } from '@/src/components/ui/global-loading';
+import { TopToast } from '@/src/components/ui/top-toast';
+import { useNotificationsRuntime } from '@/src/hooks/use-notifications-runtime';
+import { useAuthStore } from '@/src/store/authStore';
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const token = useAuthStore((state) => state.token);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
+  const pathname = usePathname();
+  const segments = useSegments();
+  const firstSegment = segments[0];
+
+  useNotificationsRuntime();
+
+  useEffect(() => {
+    if (!isHydrated) {
+      return;
+    }
+
+    const isSplashRoute = !firstSegment;
+    const isAuthRoute =
+      firstSegment === 'auth' ||
+      firstSegment === '(auth)' ||
+      pathname.startsWith('/auth') ||
+      pathname === '/login' ||
+      pathname === '/register';
+
+    if (!token && !isAuthRoute && !isSplashRoute) {
+      router.replace('/auth/login');
+      return;
+    }
+
+    if (token && isAuthRoute) {
+      router.replace('/(tabs)');
+    }
+  }, [firstSegment, isHydrated, pathname, token]);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+    <SafeAreaProvider>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          contentStyle: {
+            backgroundColor: '#0F172A',
+          },
+        }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="auth" />
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="category/[id]" />
+        <Stack.Screen name="product/[id]" />
+        <Stack.Screen name="order/[id]" />
+        <Stack.Screen name="order-success" />
       </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+      <GlobalLoading />
+      <TopToast />
+      <StatusBar style="light" />
+    </SafeAreaProvider>
   );
 }
