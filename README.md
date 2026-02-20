@@ -1,50 +1,98 @@
-# Welcome to your Expo app 👋
+# Super 3000 Trade
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+High-performance B2B wholesale mobile e-commerce app for automotive spare parts and brake oil distribution.
 
-## Get started
+## Stack
 
-1. Install dependencies
+- Expo + React Native + TypeScript
+- Expo Router (file-based navigation)
+- Zustand (state management + persistence)
+- Axios (API service layer)
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run
 
 ```bash
-npm run reset-project
+npm install
+npm run start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Environment
 
-## Learn more
+Create `.env` (or `.env.local`) and set:
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+EXPO_PUBLIC_API_BASE_URL=http://192.168.1.10:8000/api/v2
+EXPO_PUBLIC_ENABLE_MOCK_API=0
+EXPO_PUBLIC_DISABLE_REGISTER=1
+EXPO_PUBLIC_REVERB_APP_KEY=your-reverb-key
+EXPO_PUBLIC_REVERB_HOST=your-reverb-host
+EXPO_PUBLIC_REVERB_PORT=8080
+EXPO_PUBLIC_REVERB_SCHEME=ws
+EXPO_PUBLIC_REVERB_AUTH_ENDPOINT=http://192.168.1.10:8000/api/broadcasting/auth
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- `EXPO_PUBLIC_ENABLE_MOCK_API=0` means real backend only (recommended for production/testing on phone).
+- Set `EXPO_PUBLIC_ENABLE_MOCK_API=1` only when you intentionally want mock mode.
+- Set `EXPO_PUBLIC_DISABLE_REGISTER=1` to disable mobile self-registration in production.
 
-## Join the community
+## Architecture
 
-Join our community of developers creating universal apps.
+```text
+app/
+  _layout.tsx
+  index.tsx
+  checkout.tsx
+  (auth)/
+    _layout.tsx
+    login.tsx
+    register.tsx
+  (tabs)/
+    _layout.tsx
+    index.tsx
+    products.tsx
+    cart.tsx
+    orders.tsx
+    profile.tsx
+  product/
+    [id].tsx
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+src/
+  api/
+    client.ts
+    auth.api.ts
+    category.api.ts
+    product.api.ts
+    order.api.ts
+  components/
+    layout/
+    product/
+    ui/
+  constants/
+  hooks/
+  screens/
+    auth/
+    cart/
+    checkout/
+    home/
+    orders/
+    products/
+    profile/
+  services/
+    api/
+  store/
+  types/
+  utils/
+```
+
+## MVP Features
+
+- Animated splash gate
+- Token-based auth (Sanctum bearer token)
+- Home with featured slider, categories grid, best sellers
+- Optimized product list + debounced search + pagination + infinite scroll
+- Product details with tier pricing and add-to-cart
+- Persistent cart storage
+- Checkout + order placement + order details screen
+- Orders screen with status badges + pagination
+- Profile/account screen
+- Approval-based price visibility
