@@ -1,0 +1,130 @@
+{
+  "$description": "Super3000 design tokens extracted from src/theme/* and src/constants/theme.ts",
+  "color": {
+    "palette": {
+      "primary": { "$type": "color", "$value": "#3B82F6" },
+      "secondary": { "$type": "color", "$value": "#2563EB" },
+      "accent": { "$type": "color", "$value": "#60A5FA" },
+      "dark": { "$type": "color", "$value": "#050A16" },
+      "navy": { "$type": "color", "$value": "#081326" },
+      "white": { "$type": "color", "$value": "#ECF4FF" },
+      "gray": { "$type": "color", "$value": "#9BB1D5" },
+      "lightBlue": { "$type": "color", "$value": "#7CCBFF" },
+      "success": { "$type": "color", "$value": "#22C55E" },
+      "danger": { "$type": "color", "$value": "#EF4444" },
+      "warning": { "$type": "color", "$value": "#F59E0B" }
+    },
+    "semantic": {
+      "background": { "$type": "color", "$value": "#050A16" },
+      "surface": { "$type": "color", "$value": "rgba(16, 28, 55, 0.78)" },
+      "surfaceAlt": { "$type": "color", "$value": "rgba(15, 40, 77, 0.72)" },
+      "border": { "$type": "color", "$value": "rgba(122, 176, 255, 0.26)" },
+      "textPrimary": { "$type": "color", "$value": "#F1F7FF" },
+      "textSecondary": { "$type": "color", "$value": "#A9BEDA" },
+      "primary": { "$type": "color", "$value": "#3B82F6" },
+      "primaryStrong": { "$type": "color", "$value": "#1E4CCF" },
+      "primaryLight": { "$type": "color", "$value": "#87C5FF" },
+      "accent": { "$type": "color", "$value": "#3B82F6" },
+      "overlay": { "$type": "color", "$value": "rgba(4, 10, 24, 0.66)" },
+      "mutedBlue": { "$type": "color", "$value": "#95AFD4" },
+      "glass": { "$type": "color", "$value": "rgba(18, 34, 64, 0.6)" },
+      "cardGlow": { "$type": "color", "$value": "rgba(59, 130, 246, 0.32)" }
+    }
+  },
+  "gradient": {
+    "app": {
+      "$type": "string",
+      "$value": "linear(#050A16 -> #0A1C39 -> #113E74)"
+    },
+    "card": {
+      "$type": "string",
+      "$value": "linear(rgba(52, 91, 166, 0.7) -> rgba(19, 35, 67, 0.72))"
+    },
+    "button": {
+      "$type": "string",
+      "$value": "linear(#63B7FF -> #3B82F6)"
+    },
+    "metallic": {
+      "$type": "string",
+      "$value": "linear(#63B7FF -> #2F5DE2)"
+    }
+  },
+  "spacing": {
+    "xs": { "$type": "number", "$value": 8 },
+    "sm": { "$type": "number", "$value": 12 },
+    "md": { "$type": "number", "$value": 16 },
+    "lg": { "$type": "number", "$value": 20 },
+    "xl": { "$type": "number", "$value": 28 },
+    "xxl": { "$type": "number", "$value": 36 }
+  },
+  "radius": {
+    "sm": { "$type": "number", "$value": 12 },
+    "md": { "$type": "number", "$value": 18 },
+    "lg": { "$type": "number", "$value": 24 },
+    "pill": { "$type": "number", "$value": 999 }
+  },
+  "fontFamily": {
+    "headingIOS": { "$type": "fontFamily", "$value": "AvenirNext-Heavy" },
+    "headingAndroid": { "$type": "fontFamily", "$value": "sans-serif-condensed" },
+    "headingWeb": { "$type": "fontFamily", "$value": "Franklin Gothic Medium, Arial Narrow, sans-serif" },
+    "bodyIOS": { "$type": "fontFamily", "$value": "AvenirNext-Medium" },
+    "bodyAndroid": { "$type": "fontFamily", "$value": "sans-serif" },
+    "bodyWeb": { "$type": "fontFamily", "$value": "Trebuchet MS, sans-serif" },
+    "monoIOS": { "$type": "fontFamily", "$value": "Menlo" },
+    "monoAndroid": { "$type": "fontFamily", "$value": "monospace" },
+    "monoWeb": { "$type": "fontFamily", "$value": "Courier New, monospace" }
+  },
+  "fontSize": {
+    "title": { "$type": "number", "$value": 30 },
+    "h1": { "$type": "number", "$value": 24 },
+    "h2": { "$type": "number", "$value": 20 },
+    "bodyLg": { "$type": "number", "$value": 16 },
+    "bodyMd": { "$type": "number", "$value": 14 },
+    "bodySm": { "$type": "number", "$value": 12 }
+  },
+  "shadow": {
+    "strong": {
+      "$type": "shadow",
+      "$value": {
+        "color": "#3B82F6",
+        "offsetX": 0,
+        "offsetY": 12,
+        "blur": 24,
+        "spread": 0
+      }
+    },
+    "medium": {
+      "$type": "shadow",
+      "$value": {
+        "color": "#20499B",
+        "offsetX": 0,
+        "offsetY": 8,
+        "blur": 16,
+        "spread": 0
+      }
+    },
+    "soft": {
+      "$type": "shadow",
+      "$value": {
+        "color": "#132F6E",
+        "offsetX": 0,
+        "offsetY": 4,
+        "blur": 10,
+        "spread": 0
+      }
+    }
+  },
+  "layout": {
+    "cardHeights": {
+      "product": { "$type": "number", "$value": 312 },
+      "productImage": { "$type": "number", "$value": 158 },
+      "category": { "$type": "number", "$value": 158 },
+      "order": { "$type": "number", "$value": 140 },
+      "cartRow": { "$type": "number", "$value": 112 }
+    },
+    "cardPadding": {
+      "normal": { "$type": "number", "$value": 16 },
+      "compact": { "$type": "number", "$value": 12 }
+    }
+  }
+}

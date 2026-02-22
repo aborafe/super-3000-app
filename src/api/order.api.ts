@@ -8,6 +8,8 @@ export interface BackendOrderProduct {
   id: string | number;
   name: string;
   sku: string;
+  cover_image_url?: string | null;
+  unit_label?: string | null;
 }
 
 export interface BackendOrderItem {
@@ -15,16 +17,75 @@ export interface BackendOrderItem {
   product_id: string | number;
   qty: number;
   price: number;
+  line_total?: number;
   product?: BackendOrderProduct | null;
+}
+
+export interface BackendOrderPayment {
+  id: string | number;
+  amount: number;
+  method?: string | null;
+  status?: string | null;
+  paid_at?: string | null;
+}
+
+export interface BackendOrderFinancials {
+  subtotal?: number;
+  adjustments_total?: number;
+  total?: number;
+  paid_amount?: number;
+  due_amount?: number;
+}
+
+export interface BackendOrderContactSnapshot {
+  name?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  whatsapp?: string;
+  address?: string;
+  notes?: string;
 }
 
 export interface BackendOrder {
   id: string | number;
   order_no: string;
   status: string;
+  subtotal?: number;
   total: number;
-  created_at: string;
+  total_with_adjustments?: number;
+  adjustments_total?: number;
+  paid_amount?: number;
+  due_amount?: number;
+  financials?: BackendOrderFinancials | null;
+  invoice_adjustments?: {
+    discount?: number;
+    delivery_fee?: number;
+    [key: string]: unknown;
+  } | null;
+  currency?: string | null;
+  customer_name?: string;
+  customer_email?: string;
+  customer_phone?: string;
+  customer_city?: string;
+  customer_whatsapp?: string;
+  customer_address?: string;
+  customer_notes?: string;
+  contact_snapshot?: BackendOrderContactSnapshot | null;
+  shipping_address?: {
+    address_line_1?: string;
+    city?: string;
+    [key: string]: unknown;
+  } | null;
+  billing_address?: {
+    address_line_1?: string;
+    city?: string;
+    [key: string]: unknown;
+  } | null;
+  billing_payment_method?: string | null;
+  created_at?: string | null;
   items: BackendOrderItem[];
+  payments?: BackendOrderPayment[];
 }
 
 export interface ListOrdersParams {
@@ -39,16 +100,32 @@ export interface CreateOrderPayload {
     product_id?: number;
     qty?: number;
   }[];
+  name?: string;
   phone?: string;
   whatsapp?: string;
   email?: string;
+  city?: string;
   address?: string;
   notes?: string;
+  shipping_address?: {
+    address_line_1?: string;
+    city?: string;
+  };
+  billing_address?: {
+    address_line_1?: string;
+    city?: string;
+  };
+  billing_payment_method?: string;
   checkout?: {
+    name?: string;
     phone?: string;
     whatsapp?: string;
     email?: string;
+    city?: string;
     address?: string;
+    shippingAddress?: string;
+    billingAddress?: string;
+    billing_payment_method?: string;
     notes?: string;
   };
 }

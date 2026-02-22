@@ -1,0 +1,105 @@
+{
+  "name": "Your Name",
+  "target_role": "Senior Full-Stack Engineer",
+  "current_role": "Full-Stack Engineer",
+  "location": "Cairo, Egypt",
+  "industry": "Information Technology",
+  "custom_url": "linkedin.com/in/your-custom-url",
+  "headline": "Full-Stack Engineer | React, Next.js, Laravel | Building B2B systems with measurable business impact",
+  "about": "I build scalable web and mobile products for B2B businesses. I focus on performance, clean architecture, and shipping reliable features fast. I have delivered production systems across ecommerce and operations workflows. Open to collaboration on high-impact products.",
+  "years_experience": "5",
+  "value_statement": "Helping businesses ship reliable products faster",
+  "signature_metric": "+30% conversion uplift",
+  "top_domains": [
+    "B2B Commerce",
+    "Operational Systems"
+  ],
+  "industries": [
+    "Automotive",
+    "Wholesale",
+    "Ecommerce"
+  ],
+  "core_strengths": [
+    "React",
+    "Next.js",
+    "Laravel",
+    "API Design",
+    "System Architecture"
+  ],
+  "key_achievements": [
+    "Reduced checkout drop-off by 22%",
+    "Cut API response time by 40%",
+    "Delivered admin dashboard used daily by 50+ staff"
+  ],
+  "contact_cta": "Message me if you want to build high-impact B2B products.",
+  "experiences": [
+    {
+      "title": "Senior Full-Stack Engineer",
+      "company": "Super 3000",
+      "start": "2023-01",
+      "end": "Present",
+      "bullets": [
+        "Built a bilingual website and backend architecture serving web and mobile channels.",
+        "Optimized checkout and ordering flows, improving conversion by 22%.",
+        "Implemented API v2 and reduced average response time by 40%."
+      ]
+    },
+    {
+      "title": "Backend Developer",
+      "company": "Example Company",
+      "start": "2021-01",
+      "end": "2022-12",
+      "bullets": [
+        "Developed Laravel services for order and inventory management.",
+        "Automated reporting workflows and reduced manual effort by 60%."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "school": "Example University",
+      "degree": "BSc Computer Science",
+      "start": "2016",
+      "end": "2020"
+    }
+  ],
+  "skills": [
+    "JavaScript",
+    "TypeScript",
+    "React",
+    "Next.js",
+    "React Native",
+    "Node.js",
+    "PHP",
+    "Laravel",
+    "REST API",
+    "SQL",
+    "System Design",
+    "Git",
+    "Docker"
+  ],
+  "certifications": [
+    {
+      "name": "AWS Certified Developer - Associate",
+      "issuer": "Amazon Web Services",
+      "year": "2024"
+    }
+  ],
+  "featured": [
+    {
+      "type": "project",
+      "title": "B2B Ecommerce Platform",
+      "url": "https://example.com/project"
+    }
+  ],
+  "languages": [
+    {
+      "name": "Arabic",
+      "level": "Native"
+    },
+    {
+      "name": "English",
+      "level": "Professional"
+    }
+  ]
+}

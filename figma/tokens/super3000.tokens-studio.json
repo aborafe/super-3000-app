@@ -1,0 +1,53 @@
+{
+  "global": {
+    "color": {
+      "background": { "type": "color", "value": "#050A16" },
+      "surface": { "type": "color", "value": "rgba(16, 28, 55, 0.78)" },
+      "surfaceAlt": { "type": "color", "value": "rgba(15, 40, 77, 0.72)" },
+      "border": { "type": "color", "value": "rgba(122, 176, 255, 0.26)" },
+      "textPrimary": { "type": "color", "value": "#F1F7FF" },
+      "textSecondary": { "type": "color", "value": "#A9BEDA" },
+      "primary": { "type": "color", "value": "#3B82F6" },
+      "primaryStrong": { "type": "color", "value": "#1E4CCF" },
+      "primaryLight": { "type": "color", "value": "#87C5FF" },
+      "mutedBlue": { "type": "color", "value": "#95AFD4" },
+      "glass": { "type": "color", "value": "rgba(18, 34, 64, 0.6)" },
+      "success": { "type": "color", "value": "#22C55E" },
+      "danger": { "type": "color", "value": "#EF4444" },
+      "warning": { "type": "color", "value": "#F59E0B" }
+    },
+    "spacing": {
+      "xs": { "type": "spacing", "value": 8 },
+      "sm": { "type": "spacing", "value": 12 },
+      "md": { "type": "spacing", "value": 16 },
+      "lg": { "type": "spacing", "value": 20 },
+      "xl": { "type": "spacing", "value": 28 },
+      "xxl": { "type": "spacing", "value": 36 }
+    },
+    "radius": {
+      "sm": { "type": "borderRadius", "value": 12 },
+      "md": { "type": "borderRadius", "value": 18 },
+      "lg": { "type": "borderRadius", "value": 24 },
+      "pill": { "type": "borderRadius", "value": 999 }
+    },
+    "fontSize": {
+      "title": { "type": "fontSizes", "value": 30 },
+      "h1": { "type": "fontSizes", "value": 24 },
+      "h2": { "type": "fontSizes", "value": 20 },
+      "bodyLg": { "type": "fontSizes", "value": 16 },
+      "bodyMd": { "type": "fontSizes", "value": 14 },
+      "bodySm": { "type": "fontSizes", "value": 12 }
+    },
+    "fontFamily": {
+      "heading": { "type": "fontFamilies", "value": "AvenirNext-Heavy" },
+      "body": { "type": "fontFamilies", "value": "AvenirNext-Medium" },
+      "mono": { "type": "fontFamilies", "value": "Menlo" }
+    }
+  },
+  "$themes": [],
+  "$metadata": {
+    "tokenSetOrder": [
+      "global"
+    ]
+  }
+}

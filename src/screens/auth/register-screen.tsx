@@ -12,66 +12,69 @@ import { useAuthStore } from '@/src/store/authStore';
 
 export default function RegisterScreen() {
   const register = useAuthStore((state) => state.register);
-  const isRegisterDisabled = useAuthStore((state) => state.isRegisterDisabled);
   const isSubmitting = useAuthStore((state) => state.isSubmitting);
   const errorMessage = useAuthStore((state) => state.error);
   const clearError = useAuthStore((state) => state.clearError);
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [businessName, setBusinessName] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [city, setCity] = useState('');
+  const [address, setAddress] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const normalizedEmail = email.trim().toLowerCase();
+  const normalizedWhatsapp = whatsapp.trim();
 
-  const canSubmit = useMemo(
-    () =>
-      name.trim().length >= 3 &&
-      normalizedEmail.includes('@') &&
-      businessName.trim().length >= 3 &&
-      phone.trim().length >= 8 &&
-      whatsapp.trim().length >= 8 &&
-      city.trim().length >= 2 &&
-      password.trim().length >= 6,
-    [businessName, city, name, normalizedEmail, password, phone, whatsapp],
-  );
+  const validationMessage = useMemo(() => {
+    if (name.trim().length < 3) {
+      return t('register.validationName');
+    }
+    if (!normalizedEmail.includes('@') || normalizedEmail.length < 5) {
+      return t('register.validationEmail');
+    }
+    if (phone.trim().length < 8) {
+      return t('register.validationPhone');
+    }
+    if (city.trim().length < 2) {
+      return t('register.validationCity');
+    }
+    if (address.trim().length < 8) {
+      return t('register.validationAddress');
+    }
+    if (password.trim().length < 8) {
+      return t('register.validationPassword');
+    }
+    if (passwordConfirmation !== password) {
+      return t('register.validationPasswordMatch');
+    }
+    return null;
+  }, [address, city, name, normalizedEmail, password, passwordConfirmation, phone, t]);
+
+  const canSubmit = !validationMessage;
 
   async function onSubmit() {
+    setAttemptedSubmit(true);
     if (!canSubmit || isSubmitting) {
       return;
     }
 
-    await register({
+    const isRegistered = await register({
       name: name.trim(),
       email: normalizedEmail,
-      business_name: businessName.trim(),
       phone: phone.trim(),
-      whatsapp: whatsapp.trim(),
+      whatsapp: normalizedWhatsapp || phone.trim(),
       city: city.trim(),
+      address: address.trim(),
       password,
+      password_confirmation: passwordConfirmation,
     });
 
-    const token = useAuthStore.getState().token;
-    if (token) {
-      router.replace('/(tabs)');
+    if (isRegistered) {
+      router.replace('/auth/login');
     }
-  }
-
-  if (isRegisterDisabled) {
-    return (
-      <AppScreen scroll keyboardShouldPersistTaps="always">
-        <View style={styles.root}>
-          <LogoMark />
-          <Text style={styles.heading}>{t('register.heading')}</Text>
-          <Text style={styles.subheading}>Registration is currently disabled.</Text>
-          <View style={styles.form}>
-            <MetalButton label={t('login.signIn')} onPress={() => router.replace('/auth/login')} />
-          </View>
-        </View>
-      </AppScreen>
-    );
   }
 
   return (
@@ -80,8 +83,10 @@ export default function RegisterScreen() {
         <LogoMark />
         <Text style={styles.heading}>{t('register.heading')}</Text>
         <Text style={styles.subheading}>{t('register.subheading')}</Text>
+        <Text style={styles.requiredHint}>{t('register.requiredHint')}</Text>
 
         <View style={styles.form}>
+          <Text style={styles.sectionTitle}>{t('register.sectionIdentity')}</Text>
           <AppInput
             label={t('register.contactName')}
             value={name}
@@ -107,15 +112,6 @@ export default function RegisterScreen() {
             inputMode="email"
           />
           <AppInput
-            label={t('register.companyName')}
-            value={businessName}
-            onChangeText={(value) => {
-              clearError();
-              setBusinessName(value);
-            }}
-            placeholder={t('register.companyNamePlaceholder')}
-          />
-          <AppInput
             label={t('register.phoneNumber')}
             value={phone}
             onChangeText={(value) => {
@@ -135,6 +131,9 @@ export default function RegisterScreen() {
             placeholder={t('register.phonePlaceholder')}
             keyboardType="phone-pad"
           />
+          <Text style={styles.fieldHint}>{t('register.whatsappHint')}</Text>
+
+          <Text style={styles.sectionTitle}>{t('register.sectionLocation')}</Text>
           <AppInput
             label={t('register.city')}
             value={city}
@@ -145,6 +144,18 @@ export default function RegisterScreen() {
             placeholder={t('register.cityPlaceholder')}
           />
           <AppInput
+            label={t('register.address')}
+            value={address}
+            onChangeText={(value) => {
+              clearError();
+              setAddress(value);
+            }}
+            placeholder={t('register.addressPlaceholder')}
+            multiline
+          />
+
+          <Text style={styles.sectionTitle}>{t('register.sectionSecurity')}</Text>
+          <AppInput
             label={t('register.password')}
             value={password}
             onChangeText={(value) => {
@@ -154,7 +165,20 @@ export default function RegisterScreen() {
             secureTextEntry
             placeholder={t('register.passwordPlaceholder')}
           />
+          <AppInput
+            label={t('register.passwordConfirm')}
+            value={passwordConfirmation}
+            onChangeText={(value) => {
+              clearError();
+              setPasswordConfirmation(value);
+            }}
+            secureTextEntry
+            placeholder={t('register.passwordConfirmPlaceholder')}
+          />
+
+          {attemptedSubmit && validationMessage && !errorMessage ? <Text style={styles.error}>{validationMessage}</Text> : null}
           {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
+          <Text style={styles.submitHint}>{t('register.submitHint')}</Text>
           <MetalButton label={t('register.createAccount')} onPress={onSubmit} loading={isSubmitting} disabled={!canSubmit} />
           <Pressable onPress={() => router.replace('/auth/login')} style={styles.loginLink}>
             <Text style={styles.loginLabel}>{t('register.alreadyRegistered')}</Text>
@@ -177,8 +201,13 @@ const styles = StyleSheet.create({
   subheading: {
     ...theme.text.muted,
     marginTop: 4,
-    marginBottom: theme.spacing.lg,
+    marginBottom: theme.spacing.sm,
     lineHeight: 20,
+  },
+  requiredHint: {
+    ...theme.text.muted,
+    marginBottom: theme.spacing.lg,
+    color: '#9EC2EF',
   },
   form: {
     borderWidth: 1,
@@ -188,9 +217,28 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(16, 42, 72, 0.74)',
     ...theme.shadow.medium,
   },
+  sectionTitle: {
+    fontFamily: theme.typography.heading,
+    color: '#D9E8FF',
+    fontSize: theme.typography.bodyMd,
+    marginBottom: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
+    letterSpacing: 0.3,
+  },
+  fieldHint: {
+    ...theme.text.muted,
+    color: '#8FB3DF',
+    marginTop: -theme.spacing.xs,
+    marginBottom: theme.spacing.sm,
+  },
   error: {
     fontFamily: theme.typography.body,
     color: '#FCA5A5',
+    marginBottom: theme.spacing.sm,
+  },
+  submitHint: {
+    ...theme.text.muted,
+    color: '#8FB3DF',
     marginBottom: theme.spacing.sm,
   },
   loginLink: {

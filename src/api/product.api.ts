@@ -19,6 +19,13 @@ export interface BackendProduct {
   featured?: boolean;
   best_seller?: boolean;
   price: number;
+  tier_pricing?: Array<{
+    min_qty?: number | string;
+    minQty?: number | string;
+    unit_price?: number | string;
+    unitPrice?: number | string;
+    price?: number | string;
+  }> | null;
   category?: {
     id: string | number;
     name: string;

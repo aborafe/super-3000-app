@@ -10,8 +10,46 @@ type InternalRequestConfig = {
   _retriedOnce?: boolean;
   skipGlobalLoader?: boolean;
   skip401Handler?: boolean;
+  suppressErrorLog?: boolean;
   method?: string;
 };
+
+let sessionValidationInFlight: Promise<boolean> | null = null;
+
+function applyAuthorizationHeader(
+  config: InternalAxiosRequestConfig & InternalRequestConfig,
+  token: string | null,
+): void {
+  const nextValue = token ? `Bearer ${token}` : null;
+  const headers = config.headers as
+    | (Record<string, unknown> & { set?: (name: string, value: string) => void; delete?: (name: string) => void })
+    | undefined;
+
+  if (headers?.set) {
+    if (nextValue) {
+      headers.set('Authorization', nextValue);
+    } else if (headers.delete) {
+      headers.delete('Authorization');
+    } else {
+      delete headers.Authorization;
+      delete headers.authorization;
+    }
+    return;
+  }
+
+  const normalizedHeaders = {
+    ...((headers as Record<string, string | number | boolean | null | undefined> | undefined) ?? {}),
+  } as Record<string, string | number | boolean | null | undefined>;
+
+  if (nextValue) {
+    normalizedHeaders.Authorization = nextValue;
+  } else {
+    delete normalizedHeaders.Authorization;
+    delete normalizedHeaders.authorization;
+  }
+
+  config.headers = normalizedHeaders as InternalAxiosRequestConfig['headers'];
+}
 
 function rewriteApiVersion(value: string): string {
   return value.replace(/\/api\/v1(?=\/|$)/gi, '/api/v2');
@@ -48,6 +86,40 @@ function shouldRetryNetworkGet(error: unknown): boolean {
   return method === 'GET' && !hasResponse && errorCode !== 'ERR_CANCELED' && !requestConfig?._retriedOnce;
 }
 
+function normalizeRequestPath(url: string | undefined): string {
+  return normalizeApiRequestUrl(url)?.toLowerCase() ?? '';
+}
+
+function isSessionProbeRequest(url: string | undefined): boolean {
+  const path = normalizeRequestPath(url);
+  return path === '/me' || path.endsWith('/me');
+}
+
+async function validateActiveSession(): Promise<boolean> {
+  const token = getAccessToken();
+  if (!token) {
+    return false;
+  }
+
+  if (sessionValidationInFlight) {
+    return sessionValidationInFlight;
+  }
+
+  sessionValidationInFlight = apiClient
+    .get('/me', {
+      skipGlobalLoader: true,
+      skip401Handler: true,
+      suppressErrorLog: true,
+    } as InternalAxiosRequestConfig & InternalRequestConfig)
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => {
+      sessionValidationInFlight = null;
+    });
+
+  return sessionValidationInFlight;
+}
+
 export const apiClient = axios.create({
   baseURL: normalizeApiBaseUrl(APP_CONFIG.apiBaseUrl),
   timeout: 10000,
@@ -69,9 +141,7 @@ apiClient.interceptors.request.use((config) => {
     useLoadingStore.getState().increment();
   }
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  applyAuthorizationHeader(internalConfig, token);
 
   return config;
 });
@@ -115,14 +185,23 @@ apiClient.interceptors.response.use(
     axiosLikeError.message = normalized.message;
     axiosLikeError.normalizedError = normalized;
 
-    if (__DEV__) {
+    if (__DEV__ && !requestConfig.suppressErrorLog && !normalized.isUnauthorized) {
       const base = requestConfig.baseURL ?? '';
       const url = requestConfig.url ?? '';
       console.warn(`[API] ${method} ${base}${url} -> ${normalized.statusCode} ${normalized.message}`);
     }
 
     if (normalized.isUnauthorized && !requestConfig.skip401Handler) {
-      await runUnauthorizedHandler();
+      const hasToken = Boolean(getAccessToken());
+      if (hasToken) {
+        const shouldInvalidateSession = isSessionProbeRequest(requestConfig.url)
+          ? true
+          : !(await validateActiveSession());
+
+        if (shouldInvalidateSession) {
+          await runUnauthorizedHandler();
+        }
+      }
     }
 
     return Promise.reject(error);

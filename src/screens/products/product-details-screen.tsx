@@ -16,6 +16,7 @@ import { useApproval } from '@/src/hooks/use-approval';
 import { useRealtimeRefresh } from '@/src/hooks/use-realtime-refresh';
 import { useTranslation } from '@/src/i18n/use-translation';
 import { getProductsByCategory } from '@/src/services/catalog';
+import { useAuthStore } from '@/src/store/authStore';
 import { useCartStore } from '@/src/store/cartStore';
 import { useProductStore } from '@/src/store/product.store';
 import { useToastStore } from '@/src/store/toastStore';
@@ -65,6 +66,8 @@ function SuggestionCard({ product, onPress }: SuggestionCardProps) {
 
 export default function ProductDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const token = useAuthStore((state) => state.token);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
   const getProductById = useProductStore((state) => state.getProductById);
   const addItem = useCartStore((state) => state.addItem);
   const showToast = useToastStore((state) => state.showToast);
@@ -113,7 +116,7 @@ export default function ProductDetailsScreen() {
 
   const refreshProduct = useCallback(
     async (forceRefresh: boolean) => {
-      if (!id) {
+      if (!id || !token || !isHydrated) {
         if (isMountedRef.current) {
           setIsLoading(false);
         }
@@ -126,7 +129,7 @@ export default function ProductDetailsScreen() {
         setIsLoading(false);
       }
     },
-    [getProductById, id],
+    [getProductById, id, isHydrated, token],
   );
 
   useEffect(() => {
@@ -134,7 +137,8 @@ export default function ProductDetailsScreen() {
     let active = true;
 
     async function loadProduct() {
-      if (!id) {
+      if (!id || !token || !isHydrated) {
+        setProduct(null);
         setIsLoading(false);
         return;
       }
@@ -153,10 +157,10 @@ export default function ProductDetailsScreen() {
       active = false;
       controller.abort();
     };
-  }, [getProductById, id]);
+  }, [getProductById, id, isHydrated, token]);
 
   useRealtimeRefresh(() => refreshProduct(true), {
-    enabled: Boolean(id),
+    enabled: Boolean(id && isHydrated && token),
     intervalMs: APP_CONFIG.liveSyncIntervalMs,
   });
 
@@ -165,7 +169,7 @@ export default function ProductDetailsScreen() {
     let active = true;
 
     async function loadSuggestions() {
-      if (!product?.categoryId) {
+      if (!token || !isHydrated || !product?.categoryId) {
         setSuggestions([]);
         return;
       }
@@ -197,7 +201,7 @@ export default function ProductDetailsScreen() {
       active = false;
       controller.abort();
     };
-  }, [product?.categoryId, product?.id]);
+  }, [isHydrated, product?.categoryId, product?.id, token]);
 
   const currentTierPrice = useMemo(() => {
     if (!product) {

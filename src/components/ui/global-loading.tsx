@@ -23,8 +23,7 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 12,
+    justifyContent: 'center',
     zIndex: 60,
     elevation: 60,
   },

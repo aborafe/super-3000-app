@@ -1,5 +1,10 @@
 export type AccountStatus = 'approved' | 'pending' | 'rejected';
 
+export interface TradeUserPermissions {
+  canViewPrices: boolean;
+  canCheckout: boolean;
+}
+
 export interface TradeUser {
   id: string;
   name: string;
@@ -9,6 +14,7 @@ export interface TradeUser {
   city: string;
   status: AccountStatus;
   email?: string;
+  permissions?: TradeUserPermissions;
   // Legacy compatibility fields kept during migration.
   contactName?: string;
   companyName?: string;
@@ -20,6 +26,12 @@ export interface AuthPayload {
   user: TradeUser;
 }
 
+export interface RegisterResult {
+  user: TradeUser;
+  pendingActivation: boolean;
+  message: string;
+}
+
 export interface LoginRequest {
   email?: string;
   device_name?: string;
@@ -29,9 +41,10 @@ export interface LoginRequest {
 export interface RegisterRequest {
   name: string;
   email: string;
-  business_name: string;
   phone: string;
-  whatsapp: string;
+  whatsapp?: string;
   city: string;
+  address: string;
   password: string;
+  password_confirmation: string;
 }

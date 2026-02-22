@@ -1,0 +1,16 @@
+priority,screen_key,internal_route,public_path_hint,screen_component,source_file,capture_notes
+1,splash_gate,/,/,SplashGateScreen,src/screens/splash-gate-screen.tsx,Capture before auth redirect logic.
+2,login,/auth/login,/auth/login,LoginScreen,src/screens/auth/login-screen.tsx,Primary auth entry.
+3,register,/auth/register,/auth/register,RegisterScreen,src/screens/auth/register-screen.tsx,Can be disabled in production by env flag.
+4,home,/(tabs),/ or /(tabs),HomeScreen,src/screens/home/home-screen.tsx,Main catalog landing after login.
+5,categories,/(tabs)/categories,/categories or /(tabs)/categories,CategoriesScreen,src/screens/categories/categories-screen.tsx,Hidden from tab bar but routable.
+6,category_products,/category/[id],/category/1,CategoryProductsScreen,src/screens/categories/category-products-screen.tsx,Use sample id 1 for capture.
+7,product_details,/product/[id],/product/1,ProductDetailsScreen,src/screens/products/product-details-screen.tsx,Use sample id 1 for capture.
+8,favorites,/(tabs)/favorites,/favorites or /(tabs)/favorites,FavoritesScreen,src/screens/favorites/favorites-screen.tsx,Uses ProductCard list layout.
+9,cart,/(tabs)/cart,/cart or /(tabs)/cart,CartScreen,src/screens/cart/cart-screen.tsx,Includes checkout summary and CTA.
+10,orders,/(tabs)/orders,/orders or /(tabs)/orders,OrdersScreen,src/screens/orders/orders-screen.tsx,Order list with status cards.
+11,order_details,/order/[id],/order/1,OrderDetailsScreen,src/screens/orders/order-details-screen.tsx,Use sample id 1 for capture.
+12,order_success,/order-success,/order-success,OrderSuccessScreen,src/screens/orders/order-success-screen.tsx,Post-checkout confirmation.
+13,notifications,/(tabs)/notifications,/notifications or /(tabs)/notifications,NotificationsScreen,src/screens/notifications/notifications-screen.tsx,Empty and populated states.
+14,profile,/(tabs)/profile,/profile or /(tabs)/profile,ProfileScreen,src/screens/profile/profile-screen.tsx,Account and logout actions.
+15,not_found,+not-found,n/a,NotFoundScreen,app/+not-found.tsx,Redirects to / (not a standalone UI screen).

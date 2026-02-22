@@ -15,6 +15,7 @@ import { useDebouncedValue } from '@/src/hooks/use-debounced-value';
 import { useRealtimeRefresh } from '@/src/hooks/use-realtime-refresh';
 import { useTranslation } from '@/src/i18n/use-translation';
 import { getCategories, getProductsByCategory } from '@/src/services/catalog';
+import { useAuthStore } from '@/src/store/authStore';
 import { useCartStore } from '@/src/store/cartStore';
 import { useToastStore } from '@/src/store/toastStore';
 import { Product } from '@/src/types/product';
@@ -23,6 +24,8 @@ const PAGE_SIZE = 20;
 
 export default function CategoryProductsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const token = useAuthStore((state) => state.token);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
   const addItem = useCartStore((state) => state.addItem);
   const showToast = useToastStore((state) => state.showToast);
   const { canViewPrices } = useApproval();
@@ -48,7 +51,7 @@ export default function CategoryProductsScreen() {
 
   const loadPage = useCallback(
     async (targetPage: number, options?: { refresh?: boolean; append?: boolean }) => {
-      if (!id) {
+      if (!id || !token || !isHydrated) {
         return;
       }
 
@@ -92,12 +95,17 @@ export default function CategoryProductsScreen() {
         setIsPaging(false);
       }
     },
-    [debouncedQuery, id],
+    [debouncedQuery, id, isHydrated, token],
   );
 
   useEffect(() => {
     let active = true;
     async function loadCategoryName() {
+      if (!token || !isHydrated) {
+        setCategoryName(t('common.category'));
+        return;
+      }
+
       try {
         const categories = await getCategories();
         if (!active) {
@@ -115,14 +123,14 @@ export default function CategoryProductsScreen() {
     return () => {
       active = false;
     };
-  }, [id, t]);
+  }, [id, isHydrated, t, token]);
 
   useEffect(() => {
     loadPage(1);
   }, [debouncedQuery, id, loadPage]);
 
   useRealtimeRefresh(() => loadPage(1), {
-    enabled: Boolean(id),
+    enabled: Boolean(id && isHydrated && token),
     intervalMs: APP_CONFIG.liveSyncIntervalMs,
   });
 

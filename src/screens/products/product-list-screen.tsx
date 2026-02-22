@@ -14,6 +14,7 @@ import { useApproval } from '@/src/hooks/use-approval';
 import { useDebouncedValue } from '@/src/hooks/use-debounced-value';
 import { useRealtimeRefresh } from '@/src/hooks/use-realtime-refresh';
 import { useTranslation } from '@/src/i18n/use-translation';
+import { useAuthStore } from '@/src/store/authStore';
 import { useCartStore } from '@/src/store/cartStore';
 import { useProductStore } from '@/src/store/product.store';
 import { useToastStore } from '@/src/store/toastStore';
@@ -22,6 +23,8 @@ import { Product } from '@/src/types/product';
 const CARD_ROW_HEIGHT = theme.card.heights.product + theme.spacing.md;
 
 export default function ProductListScreen() {
+  const token = useAuthStore((state) => state.token);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
   const addItem = useCartStore((state) => state.addItem);
   const showToast = useToastStore((state) => state.showToast);
   const products = useProductStore((state) => state.products);
@@ -39,16 +42,20 @@ export default function ProductListScreen() {
   const debouncedSku = useDebouncedValue(skuQuery, 500);
 
   useRealtimeRefresh(() => loadProducts({ silent: true }), {
-    enabled: true,
+    enabled: Boolean(isHydrated && token),
     intervalMs: APP_CONFIG.liveSyncIntervalMs,
   });
 
   useEffect(() => {
+    if (!isHydrated || !token) {
+      return;
+    }
+
     setProductsFilters({
       query: debouncedSku,
       categoryId: null,
     });
-  }, [debouncedSku, setProductsFilters]);
+  }, [debouncedSku, isHydrated, setProductsFilters, token]);
 
   const onEndReached = useCallback(() => {
     if (!hasNextProducts || isProductsLoading || isPagingProducts) {
@@ -128,7 +135,12 @@ export default function ProductListScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefreshingProducts}
-            onRefresh={() => loadProducts(true)}
+            onRefresh={() => {
+              if (!token) {
+                return;
+              }
+              void loadProducts(true);
+            }}
             tintColor={theme.colors.primaryLight}
             colors={[theme.colors.primaryLight]}
             progressBackgroundColor="rgba(8, 22, 43, 0.94)"

@@ -21,7 +21,7 @@ const realtimeSchemeRaw =
   '';
 const isDevelopment = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
 const useMockApiByEnv = mockFlag === '1' || mockFlag === 'true';
-const isRegisterExplicitlyEnabled = disableRegisterFlag === '0' || disableRegisterFlag === 'false';
+const isRegisterExplicitlyDisabled = disableRegisterFlag === '1' || disableRegisterFlag === 'true';
 const liveSyncIntervalMs = Number.isFinite(Number(liveSyncIntervalRaw))
   ? Math.max(3000, Number(liveSyncIntervalRaw))
   : 8000;
@@ -64,7 +64,7 @@ export const APP_CONFIG = {
   appName: 'Super 3000 Trade',
   apiBaseUrl: fallbackApiBase,
   useMockApi: isDevelopment && useMockApiByEnv,
-  disableRegister: !isRegisterExplicitlyEnabled,
+  disableRegister: isRegisterExplicitlyDisabled,
   liveSyncIntervalMs,
   realtime: {
     enabled: Boolean(realtimeAppKey && (realtimeHost || realtimeCluster)),

@@ -1,6 +1,13 @@
 import { AxiosRequestConfig } from 'axios';
 
-import { createOrder as createOrderApi, getOrder, listOrders, BackendOrder, BackendOrderItem } from '@/src/api';
+import {
+  createOrder as createOrderApi,
+  getOrder,
+  listOrders,
+  BackendOrder,
+  BackendOrderItem,
+  BackendOrderPayment,
+} from '@/src/api';
 import { APP_CONFIG } from '@/src/constants/config';
 import { ServiceResult } from '@/src/services/api';
 import { withDelay } from '@/src/services/helpers';
@@ -52,30 +59,105 @@ function toOrderStatus(status: string): OrderStatus {
   return 'pending';
 }
 
+function toNumber(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function toText(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+function parseInvoiceAdjustments(value: unknown): { discount: number; deliveryFee: number } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {
+      discount: 0,
+      deliveryFee: 0,
+    };
+  }
+
+  const record = value as Record<string, unknown>;
+  return {
+    discount: Math.max(0, toNumber(record.discount)),
+    deliveryFee: Math.max(0, toNumber(record.delivery_fee ?? record.deliveryFee)),
+  };
+}
+
 function toCartItem(item: BackendOrderItem): CartLineItem {
-  const unitPrice = Number(item.price || 0);
+  const unitPrice = toNumber(item.price);
+  const imageUrl =
+    toText(item.product?.cover_image_url) ||
+    `https://placehold.co/300x300/png?text=${encodeURIComponent(item.product?.sku || 'SKU')}`;
+  const unitLabel = toText(item.product?.unit_label) || 'Unit';
 
   return {
     productId: String(item.product_id),
     name: item.product?.name || 'Product',
     sku: item.product?.sku || `SKU-${item.product_id}`,
-    imageUrl: `https://placehold.co/300x300/png?text=${encodeURIComponent(item.product?.sku || 'SKU')}`,
-    quantity: Number(item.qty || 0),
-    unitLabel: 'Unit',
+    imageUrl,
+    quantity: toNumber(item.qty),
+    unitLabel,
     selectedPrice: unitPrice,
     tierPricing: [{ minQty: 1, unitPrice }],
   };
 }
 
+function mapPayment(payment: BackendOrderPayment) {
+  return {
+    id: String(payment.id),
+    amount: toNumber(payment.amount),
+    method: toText(payment.method),
+    status: toText(payment.status),
+    paidAt: payment.paid_at || null,
+  };
+}
+
 function mapOrder(order: BackendOrder): Order {
+  const mappedItems = Array.isArray(order.items) ? order.items.map(toCartItem) : [];
+  const adjustments = parseInvoiceAdjustments(order.invoice_adjustments);
+  const subtotal = toNumber(order.financials?.subtotal ?? order.subtotal ?? order.total);
+  const total = toNumber(order.financials?.total ?? order.total_with_adjustments ?? order.total);
+  const adjustmentsTotal = toNumber(
+    order.financials?.adjustments_total ?? order.adjustments_total ?? total - subtotal,
+  );
+  const paidAmount = toNumber(order.financials?.paid_amount ?? order.paid_amount);
+  const dueAmount = toNumber(order.financials?.due_amount ?? order.due_amount ?? total - paidAmount);
+
   return {
     id: String(order.id),
     orderNumber: order.order_no,
-    createdAt: order.created_at,
+    createdAt: order.created_at || new Date().toISOString(),
     status: toOrderStatus(order.status),
-    items: Array.isArray(order.items) ? order.items.map(toCartItem) : [],
-    totalAmount: Number(order.total || 0),
-    currency: 'USD',
+    items: mappedItems,
+    totalAmount: total,
+    currency: toText(order.currency) || 'USD',
+    invoice: {
+      subtotal,
+      adjustmentsTotal,
+      total,
+      paidAmount,
+      dueAmount,
+      discount: adjustments.discount,
+      deliveryFee: adjustments.deliveryFee,
+    },
+    payments: Array.isArray(order.payments) ? order.payments.map(mapPayment) : [],
+    contact: {
+      name: toText(order.contact_snapshot?.name) || toText(order.customer_name),
+      email: toText(order.contact_snapshot?.email) || toText(order.customer_email),
+      phone: toText(order.contact_snapshot?.phone) || toText(order.customer_phone),
+      city: toText(order.contact_snapshot?.city) || toText(order.customer_city),
+      whatsapp: toText(order.contact_snapshot?.whatsapp) || toText(order.customer_whatsapp),
+      address:
+        toText(order.contact_snapshot?.address) ||
+        toText(order.customer_address) ||
+        toText(order.shipping_address?.address_line_1),
+      notes: toText(order.contact_snapshot?.notes) || toText(order.customer_notes),
+    },
   };
 }
 
@@ -168,6 +250,25 @@ export async function createOrder(payload: CreateOrderPayload): Promise<ServiceR
       items: payload.items,
       totalAmount: payload.totalAmount,
       currency: 'USD',
+      invoice: {
+        subtotal: payload.totalAmount,
+        adjustmentsTotal: 0,
+        total: payload.totalAmount,
+        paidAmount: 0,
+        dueAmount: payload.totalAmount,
+        discount: 0,
+        deliveryFee: 0,
+      },
+      payments: [],
+      contact: {
+        name: payload.checkout.name,
+        phone: payload.checkout.phone,
+        whatsapp: payload.checkout.whatsapp,
+        email: payload.checkout.email,
+        city: payload.checkout.city,
+        address: payload.checkout.shippingAddress || payload.checkout.address,
+        notes: payload.checkout.notes,
+      },
     };
 
     return {
@@ -179,11 +280,24 @@ export async function createOrder(payload: CreateOrderPayload): Promise<ServiceR
   const idempotencyKey =
     payload.idempotencyKey?.trim() || `super3000-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const contactSnapshot = {
+    name: payload.checkout.name,
     phone: payload.checkout.phone,
     whatsapp: payload.checkout.whatsapp,
     email: payload.checkout.email,
-    address: payload.checkout.address,
+    city: payload.checkout.city,
+    address: payload.checkout.shippingAddress || payload.checkout.address,
     notes: payload.checkout.notes,
+    shippingAddress: payload.checkout.shippingAddress || payload.checkout.address,
+    billingAddress: payload.checkout.billingAddress || payload.checkout.shippingAddress || payload.checkout.address,
+    billing_payment_method: payload.checkout.billingPaymentMethod,
+  };
+  const shippingAddress = {
+    address_line_1: payload.checkout.shippingAddress || payload.checkout.address,
+    city: payload.checkout.city,
+  };
+  const billingAddress = {
+    address_line_1: payload.checkout.billingAddress || payload.checkout.shippingAddress || payload.checkout.address,
+    city: payload.checkout.city,
   };
 
   const order = await createOrderApi({
@@ -194,6 +308,9 @@ export async function createOrder(payload: CreateOrderPayload): Promise<ServiceR
       qty: item.quantity,
     })),
     ...contactSnapshot,
+    shipping_address: shippingAddress,
+    billing_address: billingAddress,
+    billing_payment_method: payload.checkout.billingPaymentMethod,
     checkout: contactSnapshot,
   }, {
     headers: {

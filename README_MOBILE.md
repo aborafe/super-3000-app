@@ -80,6 +80,7 @@ php artisan serve --host=0.0.0.0 --port=8000
 - Auth token storage key in SecureStore: `auth_token`.
 - App bootstrap flow: if token exists -> call `/me`; on failure -> local logout.
 - Protected 401 responses trigger automatic local logout state reset.
+- Reference contract: `docs/api-v2-mobile-contract.md`.
 
 ## Push Outside App (Development Build)
 
@@ -101,9 +102,15 @@ npm run start:dev-client
 EXPO_PUBLIC_EAS_PROJECT_ID=8779bd1a-12ff-44e0-ba85-a6acbbb97ba1
 ```
 
-4. Login once, allow notifications permission, and let app sync push token to backend (`POST /auth/push-token`).
+4. Login once and allow notifications permission.
+5. `POST /auth/push-token` is optional and disabled by default in this app for current backend v2.
+6. To enable optional push-token sync, set:
 
-5. Send test push (from this project terminal):
+```bash
+EXPO_PUBLIC_ENABLE_PUSH_TOKEN_SYNC=1
+```
+
+7. Send test push (from this project terminal):
 
 ```bash
 npm run push:test -- --to ExponentPushToken[xxxxxxxx] --title "Order Update" --body "Order #1 shipped" --route "/order/1" --order-id "1"

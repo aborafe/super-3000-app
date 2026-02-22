@@ -6,12 +6,25 @@ interface PushRegistrationResult {
   token: string | null;
 }
 
+function hasAndroidFirebaseConfig(): boolean {
+  const expoConfig = Constants.expoConfig as { android?: { googleServicesFile?: string } } | null;
+  return Boolean(expoConfig?.android?.googleServicesFile);
+}
+
 export async function registerForPushNotifications(): Promise<PushRegistrationResult> {
   try {
     const isExpoGo = Constants.appOwnership === 'expo';
 
     if (isExpoGo) {
       console.info('Push registration skipped: Expo Go/development runtime does not support remote push delivery.');
+      return {
+        granted: false,
+        token: null,
+      };
+    }
+
+    if (Platform.OS === 'android' && !hasAndroidFirebaseConfig()) {
+      console.info('Push registration skipped: Android Firebase config (google-services.json) is missing.');
       return {
         granted: false,
         token: null,

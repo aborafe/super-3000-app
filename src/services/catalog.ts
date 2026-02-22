@@ -5,7 +5,7 @@ import { APP_CONFIG } from '@/src/constants/config';
 import { ServiceResult } from '@/src/services/api';
 import { withDelay } from '@/src/services/helpers';
 import { mockCategories, mockProducts } from '@/src/services/mock-data';
-import { Product, ProductCategory } from '@/src/types/product';
+import { Product, ProductCategory, TierPrice } from '@/src/types/product';
 
 interface ProductsQuery {
   categoryId?: string;
@@ -180,8 +180,50 @@ function parseImagesField(images: unknown): string[] {
   return [];
 }
 
+function parseTierPricing(raw: BackendProduct['tier_pricing'], fallbackPrice: number): TierPrice[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return [{ minQty: 1, unitPrice: fallbackPrice }];
+  }
+
+  const normalized = raw
+    .map((entry) => {
+      const minQtyRaw = entry?.min_qty ?? entry?.minQty ?? 1;
+      const unitPriceRaw = entry?.unit_price ?? entry?.unitPrice ?? entry?.price ?? fallbackPrice;
+
+      const minQty = Math.max(1, Number(minQtyRaw) || 1);
+      const unitPrice = Number(unitPriceRaw);
+
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+        return null;
+      }
+
+      return {
+        minQty,
+        unitPrice,
+      };
+    })
+    .filter((tier): tier is TierPrice => Boolean(tier))
+    .sort((a, b) => a.minQty - b.minQty);
+
+  if (normalized.length === 0) {
+    return [{ minQty: 1, unitPrice: fallbackPrice }];
+  }
+
+  if (normalized[0].minQty > 1) {
+    normalized.unshift({
+      minQty: 1,
+      unitPrice: normalized[0].unitPrice,
+    });
+  }
+
+  return normalized;
+}
+
 function mapProduct(product: BackendProduct): Product {
-  const basePrice = Number(product.price || 0);
+  const fallbackPrice = Number(product.price || 0);
+  const tierPricing = parseTierPricing(product.tier_pricing, fallbackPrice);
+  const basePrice = tierPricing[0]?.unitPrice ?? fallbackPrice;
+  const categoryId = product.category_id ?? product.category?.id ?? 'uncategorized';
   const coverImageUrl = normalizeImageValue(product.cover_image_url) || normalizeImageValue(product.image_url) || placeholderImage(product.sku);
   const images = uniqueImages([
     coverImageUrl,
@@ -195,7 +237,7 @@ function mapProduct(product: BackendProduct): Product {
     brand: product.brand || 'Generic',
     sku: product.sku,
     description: product.description || '',
-    categoryId: String(product.category_id),
+    categoryId: String(categoryId),
     coverImageUrl,
     images,
     imageUrl: coverImageUrl,
@@ -204,7 +246,7 @@ function mapProduct(product: BackendProduct): Product {
     featured: Boolean(product.featured),
     bestSeller: Boolean(product.best_seller),
     basePrice,
-    tierPricing: [{ minQty: 1, unitPrice: basePrice }],
+    tierPricing,
   };
 }
 

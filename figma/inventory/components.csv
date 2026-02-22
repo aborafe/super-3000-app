@@ -1,0 +1,24 @@
+component_name,source_path,kind,used_in_screens,figma_priority,notes
+AppScreen,src/components/layout/app-screen.tsx,layout,"auth/login; auth/register; home; categories; category_products; cart; favorites; orders; order_details; order_success; notifications; product_details; profile",high,Base page shell with safe area and background.
+GradientBackground,src/components/layout/gradient-background.tsx,layout,"indirect via AppScreen",high,Core visual style for all main screens.
+FloatingTabBar,src/components/navigation/floating-tab-bar.tsx,navigation,"tabs layout",high,Bottom navigation component.
+GlobalLoading,src/components/ui/global-loading.tsx,feedback,"root layout",medium,Global loading overlay.
+TopToast,src/components/ui/top-toast.tsx,feedback,"root layout",medium,Toast stack at app root.
+LogoMark,src/components/ui/logo-mark.tsx,branding,"splash_gate; auth/login; auth/register; profile",high,Brand mark used in entry/profile.
+AppInput,src/components/ui/app-input.tsx,form,"auth/login; auth/register",high,Primary text input style.
+SearchInput,src/components/ui/search-input.tsx,form,"categories; category_products; product_list_legacy",high,Search field with icon and actions.
+ScreenTitle,src/components/ui/screen-title.tsx,typography,"categories; category_products; favorites; notifications; orders; order_details; product_details; profile; product_list_legacy",high,Reusable screen heading block.
+SectionHeader,src/components/ui/section-header.tsx,typography,"home",medium,Section heading with action link.
+EmptyState,src/components/ui/empty-state.tsx,feedback,"home; categories; category_products; cart; favorites; notifications; orders; order_details; product_details; product_list_legacy",high,Empty/error placeholder state.
+MetalButton,src/components/ui/metal-button.tsx,action,"auth/login; auth/register; cart; order_success; product_details; profile",high,Primary CTA button style.
+StatusBadge,src/components/ui/status-badge.tsx,data,"order_details",medium,Order status indicator.
+SkeletonBlock,src/components/ui/skeleton-block.tsx,feedback,"orders; order_details",medium,Loading shimmer primitive.
+PriceDisplay,src/components/ui/price-display.tsx,data,"product_details",high,Price visibility/format component.
+QuantityStepper,src/components/ui/quantity-stepper.tsx,action,"product_details",high,Quantity control for cart actions.
+CategoryCard,src/components/product/category-card.tsx,data,"home",high,Horizontal category item card.
+ProductCard,src/components/product/product-card.tsx,data,"home; categories; category_products; favorites; product_list_legacy",high,Main product item card.
+ProductCardSkeleton,src/components/product/product-card-skeleton.tsx,feedback,"home; categories; category_products; product_list_legacy",medium,Skeleton placeholder for ProductCard.
+CartItemRow,src/components/product/cart-item-row.tsx,data,"cart",high,Cart line item row.
+OrderCard,src/components/product/order-card.tsx,data,"orders",high,Order list card summary.
+TierPricingTable,src/components/product/tier-pricing-table.tsx,data,"product_details (nested)",medium,Bulk/tier pricing table.
+Card,src/components/Card.tsx,data,"profile",low,Generic card container.

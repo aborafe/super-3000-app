@@ -37,6 +37,64 @@ function isOrderStatusKind(typeValue?: string): boolean {
   return normalized.includes('order') && normalized.includes('status');
 }
 
+function isNewOrderKind(typeValue?: string): boolean {
+  if (!typeValue) {
+    return false;
+  }
+
+  return typeValue.toLowerCase().includes('new_order');
+}
+
+function isMessageKind(typeValue?: string): boolean {
+  if (!typeValue) {
+    return false;
+  }
+
+  const normalized = typeValue.toLowerCase();
+  return normalized.includes('admin_message') || normalized === 'message';
+}
+
+function resolveNotificationKind(
+  rawType: string | undefined,
+  hasOrderId: boolean,
+  hasNextStatus: boolean,
+): AppNotification['kind'] {
+  if (isOrderStatusKind(rawType) || hasNextStatus) {
+    return 'order_status_changed';
+  }
+
+  if (isNewOrderKind(rawType)) {
+    return 'new_order';
+  }
+
+  if (isMessageKind(rawType)) {
+    return 'message';
+  }
+
+  if (hasOrderId) {
+    return 'new_order';
+  }
+
+  return 'generic';
+}
+
+function titleFallbackForKind(kind: AppNotification['kind']): string {
+  if (kind === 'order_status_changed') {
+    return 'Order status updated';
+  }
+  if (kind === 'new_order') {
+    return 'New order';
+  }
+  if (kind === 'message') {
+    return 'Message';
+  }
+  return 'Notification';
+}
+
+function dataPayloadFromRecord(data: Record<string, unknown>): Record<string, unknown> | undefined {
+  return Object.keys(data).length > 0 ? data : undefined;
+}
+
 function mapBackendNotification(item: BackendNotification): AppNotification {
   const record = item as unknown as Record<string, unknown>;
   const data = toRecord(record.data) ?? {};
@@ -46,9 +104,10 @@ function mapBackendNotification(item: BackendNotification): AppNotification {
   const nextStatus = toOrderStatus(data.status ?? data.next_status ?? data.to_status);
   const previousStatus = toOrderStatus(data.previous_status ?? data.from_status ?? data.old_status);
   const route = parseRouteFromNotificationData(data);
-
-  const kind =
-    (isOrderStatusKind(typeValue) || orderId || nextStatus ? 'order_status_changed' : 'generic') satisfies AppNotification['kind'];
+  const notificationType = pickString(data, ['type', 'notification_type']) ?? typeValue;
+  const kind = resolveNotificationKind(notificationType, Boolean(orderId), Boolean(nextStatus));
+  const senderName = pickString(data, ['sender_name', 'senderName', 'sender', 'from_name', 'from']);
+  const subject = pickString(data, ['subject', 'topic']) || pickString(data, ['message', 'body']);
 
   return {
     id: toStringValue(record.id) ?? `api-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -56,7 +115,7 @@ function mapBackendNotification(item: BackendNotification): AppNotification {
     title:
       toStringValue(record.title) ||
       pickString(data, ['title']) ||
-      (kind === 'order_status_changed' ? 'Order status updated' : 'Notification'),
+      titleFallbackForKind(kind),
     body:
       toStringValue(record.body) ||
       toStringValue(record.message) ||
@@ -69,6 +128,10 @@ function mapBackendNotification(item: BackendNotification): AppNotification {
     previousStatus,
     nextStatus,
     route,
+    notificationType,
+    senderName,
+    subject,
+    data: dataPayloadFromRecord(data),
   };
 }
 
@@ -103,9 +166,10 @@ function mapRealtimePayload(payload: unknown, eventName?: string): AppNotificati
     notificationData.previous_status ?? notificationData.from_status ?? notificationData.old_status,
   );
   const route = parseRouteFromNotificationData(notificationData);
-  const rawType = toStringValue(root.type) ?? toStringValue(notificationData.type) ?? eventName;
-  const kind =
-    (isOrderStatusKind(rawType) || orderId || nextStatus ? 'order_status_changed' : 'generic') satisfies AppNotification['kind'];
+  const notificationType = toStringValue(root.type) ?? toStringValue(notificationData.type) ?? eventName;
+  const kind = resolveNotificationKind(notificationType, Boolean(orderId), Boolean(nextStatus));
+  const senderName = pickString(notificationData, ['sender_name', 'senderName', 'sender', 'from_name', 'from']);
+  const subject = pickString(notificationData, ['subject', 'topic']) || pickString(notificationData, ['message', 'body']);
 
   return {
     id:
@@ -116,7 +180,7 @@ function mapRealtimePayload(payload: unknown, eventName?: string): AppNotificati
     title:
       toStringValue(root.title) ||
       toStringValue(notificationData.title) ||
-      (kind === 'order_status_changed' ? 'Order status updated' : 'Notification'),
+      titleFallbackForKind(kind),
     body:
       toStringValue(root.body) ||
       toStringValue(root.message) ||
@@ -130,6 +194,10 @@ function mapRealtimePayload(payload: unknown, eventName?: string): AppNotificati
     previousStatus,
     nextStatus,
     route,
+    notificationType,
+    senderName,
+    subject,
+    data: dataPayloadFromRecord(notificationData),
   };
 }
 

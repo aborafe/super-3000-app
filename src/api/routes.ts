@@ -2,6 +2,7 @@ type RouteId = string | number;
 
 export const API_ROUTES = {
   auth: {
+    register: '/auth/register',
     login: '/auth/login',
     logout: '/auth/logout',
     me: '/me',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { AppScreen } from '@/src/components/layout/app-screen';
@@ -13,9 +13,9 @@ import { useAuthStore } from '@/src/store/authStore';
 
 export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
-  const isRegisterDisabled = useAuthStore((state) => state.isRegisterDisabled);
   const isSubmitting = useAuthStore((state) => state.isSubmitting);
   const errorMessage = useAuthStore((state) => state.error);
+  const noticeMessage = useAuthStore((state) => state.notice);
   const clearError = useAuthStore((state) => state.clearError);
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
@@ -37,6 +37,10 @@ export default function LoginScreen() {
     if (token) {
       router.replace('/(tabs)');
     }
+  }
+
+  function onRegisterPress() {
+    router.push('/auth/register');
   }
 
   return (
@@ -67,13 +71,10 @@ export default function LoginScreen() {
             secureTextEntry
             placeholder={t('login.passwordPlaceholder')}
           />
+          {noticeMessage ? <Text style={styles.notice}>{noticeMessage}</Text> : null}
           {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
           <MetalButton label={t('login.signIn')} onPress={onSubmit} loading={isSubmitting} disabled={!canSubmit} />
-          {!isRegisterDisabled ? (
-            <Pressable onPress={() => router.push('/auth/register')} style={styles.registerLink}>
-              <Text style={styles.registerLabel}>{t('login.noAccount')}</Text>
-            </Pressable>
-          ) : null}
+          <MetalButton label={t('login.noAccount')} onPress={onRegisterPress} variant="ghost" style={styles.registerButton} />
         </View>
       </View>
       <Text style={styles.footer}>{t('login.footer', { year: new Date().getFullYear(), appName: APP_CONFIG.appName })}</Text>
@@ -108,14 +109,13 @@ const styles = StyleSheet.create({
     color: '#FCA5A5',
     marginBottom: theme.spacing.sm,
   },
-  registerLink: {
-    marginTop: theme.spacing.md,
-    alignSelf: 'center',
-  },
-  registerLabel: {
+  notice: {
     fontFamily: theme.typography.body,
-    color: theme.colors.primaryLight,
-    fontSize: theme.typography.bodyMd,
+    color: '#86EFAC',
+    marginBottom: theme.spacing.sm,
+  },
+  registerButton: {
+    marginTop: theme.spacing.md,
   },
   footer: {
     marginTop: theme.spacing.xl,

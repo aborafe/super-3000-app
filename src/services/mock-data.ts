@@ -241,6 +241,31 @@ export const mockOrders: Order[] = [
     status: 'shipped',
     currency: 'USD',
     totalAmount: 694.2,
+    invoice: {
+      subtotal: 694.2,
+      adjustmentsTotal: 0,
+      total: 694.2,
+      paidAmount: 200,
+      dueAmount: 494.2,
+      discount: 0,
+      deliveryFee: 0,
+    },
+    payments: [
+      {
+        id: 'pay-2026-001',
+        amount: 200,
+        method: 'cash',
+        status: 'paid',
+        paidAt: '2026-02-06T08:10:00.000Z',
+      },
+    ],
+    contact: {
+      name: 'Fleet Buyer',
+      phone: '+15551234567',
+      city: 'Riyadh',
+      address: 'Industrial Zone, Gate 3',
+      notes: 'Call before delivery',
+    },
     items: [
       {
         productId: 'p-1001',
@@ -271,6 +296,22 @@ export const mockOrders: Order[] = [
     status: 'approved',
     currency: 'USD',
     totalAmount: 1732.4,
+    invoice: {
+      subtotal: 1732.4,
+      adjustmentsTotal: 0,
+      total: 1732.4,
+      paidAmount: 0,
+      dueAmount: 1732.4,
+      discount: 0,
+      deliveryFee: 0,
+    },
+    payments: [],
+    contact: {
+      name: 'Procurement Lead',
+      phone: '+15557654321',
+      city: 'Jeddah',
+      address: 'Warehouse Street, Building 14',
+    },
     items: [
       {
         productId: 'p-1005',

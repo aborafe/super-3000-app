@@ -13,6 +13,7 @@ import { useApproval } from '@/src/hooks/use-approval';
 import { useAdaptiveLayout } from '@/src/hooks/use-adaptive-layout';
 import { useRealtimeRefresh } from '@/src/hooks/use-realtime-refresh';
 import { useTranslation } from '@/src/i18n/use-translation';
+import { useAuthStore } from '@/src/store/authStore';
 import { useOrdersStore } from '@/src/store/orders.store';
 
 function OrdersSkeleton() {
@@ -26,6 +27,8 @@ function OrdersSkeleton() {
 }
 
 export default function OrdersScreen() {
+  const token = useAuthStore((state) => state.token);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
   const orders = useOrdersStore((state) => state.orders);
   const isLoading = useOrdersStore((state) => state.isLoading);
   const isPaging = useOrdersStore((state) => state.isPaging);
@@ -38,16 +41,16 @@ export default function OrdersScreen() {
   const { t } = useTranslation();
 
   useRealtimeRefresh(() => loadOrders({ silent: true }), {
-    enabled: true,
+    enabled: Boolean(isHydrated && token),
     intervalMs: APP_CONFIG.liveSyncIntervalMs,
   });
 
   const onEndReached = useCallback(() => {
-    if (isLoading || isPaging || !hasNextPage) {
+    if (!token || isLoading || isPaging || !hasNextPage) {
       return;
     }
     loadMoreOrders();
-  }, [hasNextPage, isLoading, isPaging, loadMoreOrders]);
+  }, [hasNextPage, isLoading, isPaging, loadMoreOrders, token]);
 
   return (
     <AppScreen style={styles.screen}>
@@ -86,7 +89,13 @@ export default function OrdersScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => loadOrders(true)}
+            onRefresh={() => {
+              if (!token) {
+                return;
+              }
+
+              void loadOrders(true);
+            }}
             tintColor={theme.colors.primaryLight}
             colors={[theme.colors.primaryLight]}
             progressBackgroundColor="rgba(8, 22, 43, 0.94)"

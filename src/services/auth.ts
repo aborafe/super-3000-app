@@ -6,14 +6,23 @@ import {
   login as loginApi,
   logout as logoutApi,
   me as meApi,
-} from '@/src/api/auth.api';
+  register as registerApi,
+} from '@/src/api/auth-api';
 import { API_ROUTES } from '@/src/api/routes';
 import { APP_CONFIG } from '@/src/constants/config';
 import { ServiceResult, api } from '@/src/services/api';
+import { getAccessToken, setAccessToken } from '@/src/services/api/auth-token';
 import { withDelay } from '@/src/services/helpers';
-import { AuthPayload, LoginRequest, RegisterRequest, TradeUser } from '@/src/types/auth';
+import { AuthPayload, LoginRequest, RegisterRequest, RegisterResult, TradeUser } from '@/src/types/auth';
 
 const TOKEN_KEY = 'auth_token';
+const supportsPushTokenEndpoint = ['1', 'true'].includes(
+  (process.env.EXPO_PUBLIC_ENABLE_PUSH_TOKEN_SYNC ?? '').trim().toLowerCase(),
+);
+const supportsDocumentUploadEndpoint = ['1', 'true'].includes(
+  (process.env.EXPO_PUBLIC_ENABLE_DOCUMENT_UPLOAD ?? '').trim().toLowerCase(),
+);
+type FlexibleBackendAuthUser = BackendAuthUser & Record<string, unknown>;
 
 function inferStatus(identifier: string): TradeUser['status'] {
   const normalized = identifier.toLowerCase();
@@ -50,27 +59,154 @@ function companyFromEmail(email: string | undefined): string {
     .join(' ');
 }
 
+function readStringField(user: FlexibleBackendAuthUser, keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = user[key];
+    if (typeof value !== 'string') {
+      continue;
+    }
+
+    const normalized = value.trim();
+    if (normalized.length > 0) {
+      return normalized;
+    }
+  }
+
+  return undefined;
+}
+
+function readBooleanField(user: FlexibleBackendAuthUser, keys: string[]): boolean | undefined {
+  for (const key of keys) {
+    const value = user[key];
+    if (typeof value === 'boolean') {
+      return value;
+    }
+
+    if (typeof value === 'number') {
+      if (value === 1) {
+        return true;
+      }
+      if (value === 0) {
+        return false;
+      }
+      continue;
+    }
+
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (normalized === '1' || normalized === 'true') {
+        return true;
+      }
+      if (normalized === '0' || normalized === 'false') {
+        return false;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+function readStatusField(user: FlexibleBackendAuthUser, fallback?: TradeUser['status']): TradeUser['status'] {
+  const rawStatus = readStringField(user, ['status', 'approval_status', 'account_status'])?.toLowerCase();
+  if (rawStatus === 'approved' || rawStatus === 'pending' || rawStatus === 'rejected') {
+    return rawStatus;
+  }
+  if (rawStatus === 'active') {
+    return 'approved';
+  }
+  if (rawStatus === 'inactive') {
+    return 'pending';
+  }
+
+  const isActive = readBooleanField(user, ['is_active']);
+  if (typeof isActive === 'boolean') {
+    return isActive ? 'approved' : 'pending';
+  }
+
+  return fallback ?? 'pending';
+}
+
+function resolvePermissions(
+  user: FlexibleBackendAuthUser,
+  status: TradeUser['status'],
+): TradeUser['permissions'] {
+  const permissionsPayload =
+    typeof user.permissions === 'object' && user.permissions !== null
+      ? (user.permissions as Record<string, unknown>)
+      : {};
+
+  const canViewPrices =
+    readBooleanField(permissionsPayload as FlexibleBackendAuthUser, ['can_view_prices', 'canViewPrices']) ??
+    readBooleanField(user, ['can_view_prices', 'canViewPrices']) ??
+    status === 'approved';
+
+  const canCheckout =
+    readBooleanField(permissionsPayload as FlexibleBackendAuthUser, ['can_checkout', 'canCheckout']) ??
+    readBooleanField(user, ['can_checkout', 'canCheckout']) ??
+    status === 'approved';
+
+  return {
+    canViewPrices,
+    canCheckout,
+  };
+}
+
+function resolveUserId(user: FlexibleBackendAuthUser, fallbackEmail?: string): string {
+  const fromFields = [user.id, user.customer_id, user.user_id]
+    .map((value) => {
+      if (typeof value === 'number') {
+        return String(value);
+      }
+      if (typeof value === 'string' && value.trim().length > 0) {
+        return value.trim();
+      }
+      return null;
+    })
+    .find((value): value is string => Boolean(value));
+
+  if (fromFields) {
+    return fromFields;
+  }
+
+  const emailSeed = (fallbackEmail ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  return emailSeed ? `usr_${emailSeed}` : `usr_${Date.now()}`;
+}
+
 function mapBackendUser(user: BackendAuthUser, fallback?: Partial<TradeUser>): TradeUser {
-  const email = user.email ?? fallback?.email;
+  const source = user as FlexibleBackendAuthUser;
+  const email =
+    readStringField(source, ['email', 'user_email']) ??
+    fallback?.email;
   const businessName =
-    user.business_name ||
+    readStringField(source, ['business_name', 'company_name', 'company', 'businessName', 'trade_name']) ||
     fallback?.business_name ||
     fallback?.companyName ||
     companyFromEmail(email || undefined);
-  const phone = normalizePhone((user.phone as string | undefined) || fallback?.phone || fallback?.whatsapp);
-  const whatsapp = normalizePhone((user.whatsapp as string | undefined) || fallback?.whatsapp || fallback?.phone);
-  const status = (user.status as TradeUser['status'] | undefined) || fallback?.status || 'pending';
+  const phone = normalizePhone(
+    readStringField(source, ['phone', 'mobile', 'phone_number']) || fallback?.phone || fallback?.whatsapp,
+  );
+  const whatsapp = normalizePhone(
+    readStringField(source, ['whatsapp', 'whatsapp_number', 'whats_app']) || fallback?.whatsapp || fallback?.phone,
+  );
+  const status = readStatusField(source, fallback?.status);
+  const name =
+    readStringField(source, ['name', 'full_name', 'customer_name', 'display_name']) ||
+    fallback?.name ||
+    'Trade User';
+  const city = readStringField(source, ['city', 'address_city']) || fallback?.city || 'N/A';
+  const permissions = resolvePermissions(source, status);
 
   return {
-    id: String(user.id),
-    name: user.name || fallback?.name || 'Trade User',
+    id: resolveUserId(source, email || undefined),
+    name,
     business_name: businessName,
     phone,
     whatsapp,
-    city: (user.city as string | undefined) || fallback?.city || 'N/A',
+    city,
     status,
     email: email || undefined,
-    contactName: user.name || fallback?.contactName || 'Trade User',
+    permissions,
+    contactName: name || fallback?.contactName || 'Trade User',
     companyName: businessName,
     approvalStatus: status,
   };
@@ -99,6 +235,10 @@ function mockUserFromIdentifier(identifier: string): TradeUser {
     whatsapp: phone,
     city: 'Riyadh',
     status,
+    permissions: {
+      canViewPrices: status === 'approved',
+      canCheckout: status === 'approved',
+    },
     email: isEmail ? identifier : undefined,
     contactName: 'Procurement Manager',
     companyName: normalizedCompany || 'Trade Partner Company',
@@ -114,12 +254,8 @@ function resolveToken(payload: BackendAuthPayload): string {
   return token;
 }
 
-function resolveAuthUser(payload: BackendAuthPayload): BackendAuthUser {
-  const authUser = payload.user ?? payload.customer;
-  if (!authUser) {
-    throw new Error('Missing authenticated user payload.');
-  }
-  return authUser;
+function resolveAuthUser(payload: BackendAuthPayload): BackendAuthUser | null {
+  return payload.user ?? payload.customer ?? null;
 }
 
 export async function setToken(token: string): Promise<void> {
@@ -157,39 +293,58 @@ export async function login(payload: LoginRequest): Promise<ServiceResult<AuthPa
     email: normalizedEmail,
     password: payload.password,
   });
-  const authUser = resolveAuthUser(body);
   const token = resolveToken(body);
-  const status = inferStatus(normalizedEmail);
+  const previousToken = getAccessToken();
+  let profileFromMe: BackendAuthUser;
+
+  setAccessToken(token);
+  try {
+    profileFromMe = await meApi();
+  } catch {
+    throw new Error('Login token verification failed on /me.');
+  } finally {
+    setAccessToken(previousToken);
+  }
+
+  const authUser = resolveAuthUser(body) ?? profileFromMe;
 
   return {
     data: {
       token,
       user: mapBackendUser(authUser, {
         email: authUser.email || normalizedEmail,
-        status,
+        status: 'pending',
       }),
     },
     isMock: false,
   };
 }
 
-export async function register(payload: RegisterRequest): Promise<ServiceResult<AuthPayload>> {
+export async function register(payload: RegisterRequest): Promise<ServiceResult<RegisterResult>> {
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const derivedBusinessName = companyFromEmail(normalizedEmail);
+
   if (APP_CONFIG.useMockApi) {
-    const result = await withDelay<AuthPayload>({
-      token: `s3t_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+    const result = await withDelay<RegisterResult>({
       user: {
         id: `usr_${payload.phone.replace(/\D/g, '')}`,
         name: payload.name,
-        business_name: payload.business_name,
+        business_name: derivedBusinessName,
         phone: payload.phone,
-        whatsapp: payload.whatsapp,
+        whatsapp: payload.whatsapp ?? payload.phone,
         city: payload.city,
         status: 'pending',
-        email: payload.email,
+        permissions: {
+          canViewPrices: false,
+          canCheckout: false,
+        },
+        email: normalizedEmail,
         contactName: payload.name,
-        companyName: payload.business_name,
+        companyName: derivedBusinessName,
         approvalStatus: 'pending',
       },
+      pendingActivation: true,
+      message: 'تم إنشاء الحساب. بانتظار تفعيل المسؤول.',
     });
 
     return {
@@ -198,7 +353,35 @@ export async function register(payload: RegisterRequest): Promise<ServiceResult<
     };
   }
 
-  throw new Error('Registration is disabled in API v2.');
+  const body = await registerApi({
+    ...payload,
+    email: normalizedEmail,
+    name: payload.name.trim(),
+    phone: payload.phone.trim(),
+    whatsapp: payload.whatsapp?.trim(),
+    city: payload.city.trim(),
+    address: payload.address.trim(),
+  });
+
+  const user = mapBackendUser(body.customer, {
+    name: payload.name.trim(),
+    email: normalizedEmail,
+    phone: payload.phone.trim(),
+    whatsapp: payload.whatsapp?.trim() || payload.phone.trim(),
+    city: payload.city.trim(),
+    status: 'pending',
+    business_name: derivedBusinessName,
+    companyName: derivedBusinessName,
+  });
+
+  return {
+    data: {
+      user,
+      pendingActivation: true,
+      message: 'تم إنشاء الحساب. بانتظار تفعيل المسؤول.',
+    },
+    isMock: false,
+  };
 }
 
 export async function fetchCurrentUser(): Promise<ServiceResult<TradeUser>> {
@@ -242,6 +425,15 @@ interface UploadDocumentPayload {
 export async function uploadVerificationDocument(
   payload: UploadDocumentPayload,
 ): Promise<ServiceResult<{ uploadId: string }>> {
+  if (!supportsDocumentUploadEndpoint) {
+    return {
+      data: await withDelay({
+        uploadId: `local_upload_${Date.now()}`,
+      }),
+      isMock: true,
+    };
+  }
+
   const form = new FormData();
   form.append('document', {
     uri: payload.uri,
@@ -274,6 +466,13 @@ export async function uploadVerificationDocument(
 }
 
 export async function registerPushToken(pushToken: string): Promise<ServiceResult<{ synced: boolean }>> {
+  if (!supportsPushTokenEndpoint) {
+    return {
+      data: await withDelay({ synced: false }, 120),
+      isMock: true,
+    };
+  }
+
   if (!APP_CONFIG.useMockApi) {
     try {
       const response = await api.post<{ synced: boolean }>(API_ROUTES.auth.pushToken, {
@@ -293,3 +492,4 @@ export async function registerPushToken(pushToken: string): Promise<ServiceResul
     isMock: true,
   };
 }
+

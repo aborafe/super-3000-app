@@ -15,6 +15,7 @@ import { useApproval } from '@/src/hooks/use-approval';
 import { useDebouncedValue } from '@/src/hooks/use-debounced-value';
 import { useRealtimeRefresh } from '@/src/hooks/use-realtime-refresh';
 import { useTranslation } from '@/src/i18n/use-translation';
+import { useAuthStore } from '@/src/store/authStore';
 import { useCartStore } from '@/src/store/cartStore';
 import { useProductStore } from '@/src/store/product.store';
 import { useToastStore } from '@/src/store/toastStore';
@@ -37,6 +38,8 @@ function parsePresetFilter(value: string | string[] | undefined): SearchFilter |
 
 export default function CategoriesScreen() {
   const params = useLocalSearchParams<{ presetFilter?: string | string[] }>();
+  const token = useAuthStore((state) => state.token);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
   const addItem = useCartStore((state) => state.addItem);
   const showToast = useToastStore((state) => state.showToast);
   const categories = useProductStore((state) => state.categories);
@@ -70,17 +73,21 @@ export default function CategoriesScreen() {
   }, [debouncedQuery, loadHomeData, loadProducts, selectedCategoryId]);
 
   useRealtimeRefresh(refreshSearch, {
-    enabled: true,
+    enabled: Boolean(isHydrated && token),
     intervalMs: APP_CONFIG.liveSyncIntervalMs,
   });
 
   const onRefresh = useCallback(async () => {
+    if (!token) {
+      return;
+    }
+
     await loadProducts({
       refresh: true,
       query: debouncedQuery,
       categoryId: selectedCategoryId,
     });
-  }, [debouncedQuery, loadProducts, selectedCategoryId]);
+  }, [debouncedQuery, loadProducts, selectedCategoryId, token]);
 
   const onEndReached = useCallback(() => {
     if (!hasNextProducts || isProductsLoading || isPagingProducts) {
@@ -119,11 +126,15 @@ export default function CategoriesScreen() {
   );
 
   useEffect(() => {
+    if (!isHydrated || !token) {
+      return;
+    }
+
     void setProductsFilters({
       query: debouncedQuery,
       categoryId: selectedCategoryId,
     });
-  }, [debouncedQuery, selectedCategoryId, setProductsFilters]);
+  }, [debouncedQuery, isHydrated, selectedCategoryId, setProductsFilters, token]);
 
   useEffect(() => {
     if (!presetFilter) {

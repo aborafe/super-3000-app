@@ -1,4 +1,4 @@
-import { AuthPayload, LoginRequest, RegisterRequest, TradeUser } from '@/src/types/auth';
+import { AuthPayload, LoginRequest, RegisterRequest, RegisterResult, TradeUser } from '@/src/types/auth';
 import {
   deleteToken,
   getToken,
@@ -14,7 +14,7 @@ export async function login(request: LoginRequest): Promise<AuthPayload> {
   return result.data;
 }
 
-export async function register(request: RegisterRequest): Promise<AuthPayload> {
+export async function register(request: RegisterRequest): Promise<RegisterResult> {
   const result = await registerCanonical(request);
   return result.data;
 }

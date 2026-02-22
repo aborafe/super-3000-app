@@ -12,10 +12,22 @@ export function isApproved(user: TradeUser | null | undefined): boolean {
   return getUserStatus(user) === 'approved';
 }
 
+function readPermission(
+  user: TradeUser | null | undefined,
+  permission: keyof NonNullable<TradeUser['permissions']>,
+): boolean | null {
+  if (!user?.permissions) {
+    return null;
+  }
+
+  const value = user.permissions[permission];
+  return typeof value === 'boolean' ? value : null;
+}
+
 export function canViewPrices(user: TradeUser | null | undefined): boolean {
-  return isApproved(user);
+  return readPermission(user, 'canViewPrices') ?? isApproved(user);
 }
 
 export function canCheckout(user: TradeUser | null | undefined): boolean {
-  return isApproved(user);
+  return readPermission(user, 'canCheckout') ?? isApproved(user);
 }

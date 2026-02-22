@@ -59,7 +59,7 @@ app/
 src/
   api/
     client.ts
-    auth.api.ts
+    auth-api.ts
     category.api.ts
     product.api.ts
     order.api.ts

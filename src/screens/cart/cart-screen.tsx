@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import { OrderConfirmSheet } from '@/src/components/checkout/order-confirm-sheet';
 import { AppScreen } from '@/src/components/layout/app-screen';
 import { CartItemRow } from '@/src/components/product/cart-item-row';
 import { EmptyState } from '@/src/components/ui/empty-state';
@@ -15,6 +16,7 @@ import { useTranslation } from '@/src/i18n/use-translation';
 import { useAuthStore } from '@/src/store/authStore';
 import { useCartStore } from '@/src/store/cartStore';
 import { useOrdersStore } from '@/src/store/orders.store';
+import { CheckoutRequest } from '@/src/types/order';
 import { formatCurrency } from '@/src/utils/format';
 
 interface CartFeedback {
@@ -35,6 +37,7 @@ export default function CartScreen() {
   const { canCheckout, canViewPrices } = useApproval();
   const { t } = useTranslation();
   const [feedback, setFeedback] = useState<CartFeedback | null>(null);
+  const [isConfirmSheetVisible, setIsConfirmSheetVisible] = useState(false);
   const { horizontalPadding, listBottomPadding } = useAdaptiveLayout();
   const { width } = useWindowDimensions();
   const compactLayout = width < 390;
@@ -67,24 +70,44 @@ export default function CartScreen() {
   );
   const total = summary.subtotal;
   const canPlaceOrder = items.length > 0 && canCheckout && !isSubmitting;
+  const defaultCheckoutDraft = useMemo<CheckoutRequest>(
+    () => ({
+      name: user?.name || undefined,
+      phone: user?.phone || undefined,
+      whatsapp: user?.whatsapp || undefined,
+      email: user?.email || undefined,
+      city: user?.city || undefined,
+      address: contactAddress,
+      shippingAddress: contactAddress,
+      billingAddress: contactAddress,
+      billingPaymentMethod: 'cash',
+      notes: undefined,
+    }),
+    [contactAddress, user?.city, user?.email, user?.name, user?.phone, user?.whatsapp],
+  );
 
-  async function submitOrderFromCart() {
+  function openOrderConfirmSheet() {
     if (!canPlaceOrder) {
       return;
     }
 
     setFeedback(null);
+    setIsConfirmSheetVisible(true);
+  }
+
+  async function submitOrderFromSheet(checkout: CheckoutRequest) {
+    if (!canPlaceOrder) {
+      return;
+    }
+
+    setFeedback(null);
+    setIsConfirmSheetVisible(false);
     const draftId = checkoutDraftId ?? ensureCheckoutDraftId();
     const order = await placeOrder({
       items,
       totalAmount: total,
       idempotencyKey: `super3000-${draftId}`,
-      checkout: {
-        phone: user?.phone || undefined,
-        whatsapp: user?.whatsapp || undefined,
-        email: user?.email || undefined,
-        address: contactAddress,
-      },
+      checkout,
     });
 
     if (!order) {
@@ -163,7 +186,7 @@ export default function CartScreen() {
                     !canPlaceOrder ? styles.checkoutButtonDisabled : undefined,
                     pressed && canPlaceOrder ? styles.checkoutButtonPressed : undefined,
                   ]}
-                  onPress={submitOrderFromCart}
+                  onPress={openOrderConfirmSheet}
                   disabled={!canPlaceOrder}>
                   {isSubmitting ? (
                     <ActivityIndicator color="#FFFFFF" />
@@ -198,11 +221,20 @@ export default function CartScreen() {
               style={styles.feedbackAction}
               variant="accent"
               label={t('checkout.retry')}
-              onPress={submitOrderFromCart}
+              onPress={() => setIsConfirmSheetVisible(true)}
             />
           </View>
         </View>
       ) : null}
+      <OrderConfirmSheet
+        visible={isConfirmSheetVisible}
+        loading={isSubmitting}
+        initialValues={defaultCheckoutDraft}
+        onClose={() => setIsConfirmSheetVisible(false)}
+        onConfirm={(payload) => {
+          void submitOrderFromSheet(payload);
+        }}
+      />
     </AppScreen>
   );
 }
