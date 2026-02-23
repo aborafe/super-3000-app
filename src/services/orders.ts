@@ -135,7 +135,7 @@ function mapOrder(order: BackendOrder): Order {
     status: toOrderStatus(order.status),
     items: mappedItems,
     totalAmount: total,
-    currency: toText(order.currency) || 'USD',
+    currency: toText(order.currency) || 'EGP',
     invoice: {
       subtotal,
       adjustmentsTotal,
@@ -249,7 +249,7 @@ export async function createOrder(payload: CreateOrderPayload): Promise<ServiceR
       status: 'pending',
       items: payload.items,
       totalAmount: payload.totalAmount,
-      currency: 'USD',
+      currency: 'EGP',
       invoice: {
         subtotal: payload.totalAmount,
         adjustmentsTotal: 0,

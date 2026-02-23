@@ -3,6 +3,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import type { ProductFilter } from '@/src/api/product.api';
 import { AppScreen } from '@/src/components/layout/app-screen';
 import { ProductCard } from '@/src/components/product/product-card';
 import { ProductCardSkeleton } from '@/src/components/product/product-card-skeleton';
@@ -21,7 +22,7 @@ import { useProductStore } from '@/src/store/product.store';
 import { useToastStore } from '@/src/store/toastStore';
 import { Product } from '@/src/types/product';
 
-type SearchFilter = 'all' | 'popular' | 'best' | 'new' | 'price';
+type SearchFilter = ProductFilter;
 
 function parsePresetFilter(value: string | string[] | undefined): SearchFilter | null {
   const candidate = Array.isArray(value) ? value[0] : value;
@@ -52,14 +53,17 @@ export default function CategoriesScreen() {
   const loadProducts = useProductStore((state) => state.loadProducts);
   const loadMoreProducts = useProductStore((state) => state.loadMoreProducts);
   const setProductsFilters = useProductStore((state) => state.setProductsFilters);
+  const productsMeta = useProductStore((state) => state.productsMeta);
   const { canViewPrices } = useApproval();
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<SearchFilter>('all');
+  const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
   const [showCategoryFilters, setShowCategoryFilters] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 500);
   const presetFilter = useMemo(() => parsePresetFilter(params.presetFilter), [params.presetFilter]);
+  const isListView = viewMode === 'list';
 
   const refreshSearch = useCallback(async () => {
     await Promise.all([
@@ -68,9 +72,10 @@ export default function CategoriesScreen() {
         silent: true,
         query: debouncedQuery,
         categoryId: selectedCategoryId,
+        filter: activeFilter,
       }),
     ]);
-  }, [debouncedQuery, loadHomeData, loadProducts, selectedCategoryId]);
+  }, [activeFilter, debouncedQuery, loadHomeData, loadProducts, selectedCategoryId]);
 
   useRealtimeRefresh(refreshSearch, {
     enabled: Boolean(isHydrated && token),
@@ -86,8 +91,9 @@ export default function CategoriesScreen() {
       refresh: true,
       query: debouncedQuery,
       categoryId: selectedCategoryId,
+      filter: activeFilter,
     });
-  }, [debouncedQuery, loadProducts, selectedCategoryId, token]);
+  }, [activeFilter, debouncedQuery, loadProducts, selectedCategoryId, token]);
 
   const onEndReached = useCallback(() => {
     if (!hasNextProducts || isProductsLoading || isPagingProducts) {
@@ -95,23 +101,6 @@ export default function CategoriesScreen() {
     }
     loadMoreProducts();
   }, [hasNextProducts, isPagingProducts, isProductsLoading, loadMoreProducts]);
-
-  const normalizedProducts = useMemo(() => {
-    const list = [...products];
-    if (activeFilter === 'popular') {
-      return list.filter((item) => item.bestSeller);
-    }
-    if (activeFilter === 'best') {
-      return list.filter((item) => item.featured || item.bestSeller);
-    }
-    if (activeFilter === 'new') {
-      return list.filter((item) => item.featured);
-    }
-    if (activeFilter === 'price') {
-      return list.sort((a, b) => a.basePrice - b.basePrice);
-    }
-    return list;
-  }, [activeFilter, products]);
 
   const filterChips = useMemo(
     () =>
@@ -133,8 +122,9 @@ export default function CategoriesScreen() {
     void setProductsFilters({
       query: debouncedQuery,
       categoryId: selectedCategoryId,
+      filter: activeFilter,
     });
-  }, [debouncedQuery, isHydrated, selectedCategoryId, setProductsFilters, token]);
+  }, [activeFilter, debouncedQuery, isHydrated, selectedCategoryId, setProductsFilters, token]);
 
   useEffect(() => {
     if (!presetFilter) {
@@ -144,28 +134,29 @@ export default function CategoriesScreen() {
     setActiveFilter(presetFilter);
   }, [presetFilter]);
 
-  const skeleton = useMemo(
-    () =>
-      Array.from({ length: 6 }).map((_, index) => (
-        <View key={`search-skeleton-${index}`} style={styles.productCell}>
-          <ProductCardSkeleton />
-        </View>
-      )),
-    [],
-  );
+  const skeleton = useMemo(() => {
+    const count = isListView ? 4 : 6;
+    return Array.from({ length: count }).map((_, index) => (
+      <View key={`search-skeleton-${index}`} style={isListView ? styles.productCellList : styles.productCellGrid}>
+        <ProductCardSkeleton />
+      </View>
+    ));
+  }, [isListView]);
 
   return (
     <AppScreen style={styles.screen}>
       <FlatList
-        data={normalizedProducts}
+        key={isListView ? 'list-view' : 'grid-view'}
+        data={products}
         keyExtractor={(item) => item.id.toString()}
-        numColumns={2}
-        columnWrapperStyle={styles.row}
+        numColumns={isListView ? 1 : 2}
+        columnWrapperStyle={isListView ? undefined : styles.row}
         renderItem={({ item }: { item: Product }) => (
-          <View style={styles.productCell}>
+          <View style={isListView ? styles.productCellList : styles.productCellGrid}>
             <ProductCard
               product={item}
               canViewPrice={canViewPrices}
+              layout={isListView ? 'list' : 'grid'}
               onPress={() =>
                 router.push({
                   pathname: '/product/[id]',
@@ -198,6 +189,15 @@ export default function CategoriesScreen() {
                   placeholder={t('categories.searchPlaceholder')}
                 />
               </View>
+              <Pressable
+                onPress={() => setViewMode((mode) => (mode === 'card' ? 'list' : 'card'))}
+                style={styles.filterButton}>
+                <MaterialCommunityIcons
+                  name={isListView ? 'view-grid-outline' : 'view-list-outline'}
+                  size={21}
+                  color={theme.colors.primaryLight}
+                />
+              </Pressable>
               <Pressable
                 onPress={() => setShowCategoryFilters((value) => !value)}
                 style={styles.filterButton}>
@@ -247,7 +247,7 @@ export default function CategoriesScreen() {
             ) : null}
 
             <Text style={styles.resultLabel}>
-              {t('categories.resultsCountHint', { count: normalizedProducts.length })}
+              {t('categories.resultsCountHint', { count: productsMeta?.total ?? products.length })}
             </Text>
           </View>
         }
@@ -304,8 +304,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   filterButton: {
-    width: 56,
-    height: 56,
+    width:35,
+    height: 40,
     marginBottom: theme.spacing.lg,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
@@ -380,8 +380,12 @@ const styles = StyleSheet.create({
   row: {
     justifyContent: 'space-between',
   },
-  productCell: {
+  productCellGrid: {
     width: '48%',
+    marginBottom: theme.spacing.md,
+  },
+  productCellList: {
+    width: '100%',
     marginBottom: theme.spacing.md,
   },
   skeletonGrid: {

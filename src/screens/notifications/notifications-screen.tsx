@@ -13,10 +13,11 @@ import { markAllAsRead as markAllAsReadRemote, markNotificationAsRead } from '@/
 import { useNotificationsStore } from '@/src/store/notifications.store';
 import { AppNotification } from '@/src/types/notification';
 import { OrderStatus } from '@/src/types/order';
+import { formatCurrency } from '@/src/utils/format';
 
-function formatNotificationDate(value: string): string {
+function formatNotificationDate(value: string, locale: string): string {
   const date = new Date(value);
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString(locale, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -35,7 +36,7 @@ function statusLabel(status: OrderStatus, t: ReturnType<typeof useTranslation>['
     return t('status.shipped');
   }
   if (status === 'completed') {
-    return t('status.completed');
+    return t('status.delivered');
   }
   return t('status.cancelled');
 }
@@ -43,6 +44,10 @@ function statusLabel(status: OrderStatus, t: ReturnType<typeof useTranslation>['
 function resolveNotificationTitle(item: AppNotification, t: ReturnType<typeof useTranslation>['t']): string {
   if (item.kind === 'order_status_changed') {
     return t('notifications.orderStatusTitle');
+  }
+
+  if (item.kind === 'order_payment') {
+    return t('notifications.orderPaymentTitle');
   }
 
   return item.title || t('notifications.defaultTitle');
@@ -65,6 +70,28 @@ function resolveNotificationBody(item: AppNotification, t: ReturnType<typeof use
     });
   }
 
+  if (item.kind === 'order_payment') {
+    const amount = typeof item.paymentAmount === 'number' ? formatCurrency(item.paymentAmount) : null;
+    const remainingDue = typeof item.dueAfter === 'number' ? formatCurrency(item.dueAfter) : null;
+    const orderNumber = item.orderNumber || (item.orderId ? `#${item.orderId}` : null);
+    if (amount && orderNumber) {
+      if (remainingDue && item.dueAfter && item.dueAfter > 0) {
+        return t('notifications.orderPaymentBodyPartial', {
+          amount,
+          orderNumber,
+          due: remainingDue,
+        });
+      }
+
+      return t('notifications.orderPaymentBodyFull', {
+        amount,
+        orderNumber,
+      });
+    }
+
+    return item.body || t('notifications.defaultBody');
+  }
+
   return item.body || t('notifications.defaultBody');
 }
 
@@ -74,7 +101,7 @@ export default function NotificationsScreen() {
   const markAsRead = useNotificationsStore((state) => state.markAsRead);
   const markAllAsRead = useNotificationsStore((state) => state.markAllAsRead);
   const { horizontalPadding, listBottomPadding } = useAdaptiveLayout();
-  const { t } = useTranslation();
+  const { isArabic, t } = useTranslation();
 
   useFocusEffect(
     useCallback(() => {
@@ -140,7 +167,13 @@ export default function NotificationsScreen() {
             <View style={styles.cardTopRow}>
               <View style={styles.iconWrap}>
                 <MaterialCommunityIcons
-                  name={item.kind === 'order_status_changed' ? 'truck-fast-outline' : 'bell-outline'}
+                  name={
+                    item.kind === 'order_status_changed'
+                      ? 'truck-fast-outline'
+                      : item.kind === 'order_payment'
+                        ? 'cash-multiple'
+                        : 'bell-outline'
+                  }
                   size={20}
                   color={theme.colors.primaryLight}
                 />
@@ -148,7 +181,7 @@ export default function NotificationsScreen() {
               <View style={styles.grow}>
                 <Text style={styles.title}>{resolveNotificationTitle(item, t)}</Text>
                 <Text style={styles.body}>{resolveNotificationBody(item, t)}</Text>
-                <Text style={styles.date}>{formatNotificationDate(item.createdAt)}</Text>
+                <Text style={styles.date}>{formatNotificationDate(item.createdAt, isArabic ? 'ar-EG' : 'en-US')}</Text>
               </View>
             </View>
             {!item.readAt ? <View style={styles.unreadDot} /> : null}

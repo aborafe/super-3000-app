@@ -37,6 +37,15 @@ function isOrderStatusKind(typeValue?: string): boolean {
   return normalized.includes('order') && normalized.includes('status');
 }
 
+function isOrderPaymentKind(typeValue?: string): boolean {
+  if (!typeValue) {
+    return false;
+  }
+
+  const normalized = typeValue.toLowerCase();
+  return normalized.includes('payment') && normalized.includes('order');
+}
+
 function isNewOrderKind(typeValue?: string): boolean {
   if (!typeValue) {
     return false;
@@ -63,6 +72,10 @@ function resolveNotificationKind(
     return 'order_status_changed';
   }
 
+  if (isOrderPaymentKind(rawType)) {
+    return 'order_payment';
+  }
+
   if (isNewOrderKind(rawType)) {
     return 'new_order';
   }
@@ -82,6 +95,9 @@ function titleFallbackForKind(kind: AppNotification['kind']): string {
   if (kind === 'order_status_changed') {
     return 'Order status updated';
   }
+  if (kind === 'order_payment') {
+    return 'Payment update';
+  }
   if (kind === 'new_order') {
     return 'New order';
   }
@@ -95,14 +111,22 @@ function dataPayloadFromRecord(data: Record<string, unknown>): Record<string, un
   return Object.keys(data).length > 0 ? data : undefined;
 }
 
+function toNumberValue(value: unknown): number | undefined {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : undefined;
+}
+
 function mapBackendNotification(item: BackendNotification): AppNotification {
   const record = item as unknown as Record<string, unknown>;
   const data = toRecord(record.data) ?? {};
   const typeValue = toStringValue(record.type);
   const orderId = parseOrderIdFromNotificationData(data);
   const orderNumber = pickString(data, ['order_no', 'orderNumber', 'order_number']);
-  const nextStatus = toOrderStatus(data.status ?? data.next_status ?? data.to_status);
-  const previousStatus = toOrderStatus(data.previous_status ?? data.from_status ?? data.old_status);
+  const nextStatus = toOrderStatus(data.status ?? data.next_status ?? data.to_status ?? data.to);
+  const previousStatus = toOrderStatus(data.previous_status ?? data.from_status ?? data.old_status ?? data.from);
+  const paymentAmount = toNumberValue(data.payment_amount ?? data.paymentAmount);
+  const dueBefore = toNumberValue(data.due_before ?? data.dueBefore);
+  const dueAfter = toNumberValue(data.due_after ?? data.dueAfter ?? data.remaining_due ?? data.due_amount);
   const route = parseRouteFromNotificationData(data);
   const notificationType = pickString(data, ['type', 'notification_type']) ?? typeValue;
   const kind = resolveNotificationKind(notificationType, Boolean(orderId), Boolean(nextStatus));
@@ -127,6 +151,9 @@ function mapBackendNotification(item: BackendNotification): AppNotification {
     orderNumber,
     previousStatus,
     nextStatus,
+    paymentAmount,
+    dueBefore,
+    dueAfter,
     route,
     notificationType,
     senderName,
@@ -161,9 +188,16 @@ function mapRealtimePayload(payload: unknown, eventName?: string): AppNotificati
   const notificationData = nestedData ?? root;
   const orderId = parseOrderIdFromNotificationData(notificationData);
   const orderNumber = pickString(notificationData, ['order_no', 'orderNumber', 'order_number']);
-  const nextStatus = toOrderStatus(notificationData.status ?? notificationData.next_status ?? notificationData.to_status);
+  const nextStatus = toOrderStatus(
+    notificationData.status ?? notificationData.next_status ?? notificationData.to_status ?? notificationData.to,
+  );
   const previousStatus = toOrderStatus(
-    notificationData.previous_status ?? notificationData.from_status ?? notificationData.old_status,
+    notificationData.previous_status ?? notificationData.from_status ?? notificationData.old_status ?? notificationData.from,
+  );
+  const paymentAmount = toNumberValue(notificationData.payment_amount ?? notificationData.paymentAmount);
+  const dueBefore = toNumberValue(notificationData.due_before ?? notificationData.dueBefore);
+  const dueAfter = toNumberValue(
+    notificationData.due_after ?? notificationData.dueAfter ?? notificationData.remaining_due ?? notificationData.due_amount,
   );
   const route = parseRouteFromNotificationData(notificationData);
   const notificationType = toStringValue(root.type) ?? toStringValue(notificationData.type) ?? eventName;
@@ -193,6 +227,9 @@ function mapRealtimePayload(payload: unknown, eventName?: string): AppNotificati
     orderNumber,
     previousStatus,
     nextStatus,
+    paymentAmount,
+    dueBefore,
+    dueAfter,
     route,
     notificationType,
     senderName,

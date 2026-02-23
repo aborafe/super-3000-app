@@ -59,6 +59,7 @@ export default function RootLayout() {
         <Stack.Screen name="product/[id]" />
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="order-success" />
+        <Stack.Screen name="profile/edit" />
       </Stack>
       <GlobalLoading />
       <TopToast />

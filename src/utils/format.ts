@@ -1,5 +1,8 @@
-export function formatCurrency(value: number, currency = 'USD'): string {
-  return new Intl.NumberFormat('en-US', {
+const DEFAULT_CURRENCY = 'EGP';
+const DEFAULT_CURRENCY_LOCALE = 'ar-EG';
+
+export function formatCurrency(value: number, currency = DEFAULT_CURRENCY): string {
+  return new Intl.NumberFormat(DEFAULT_CURRENCY_LOCALE, {
     style: 'currency',
     currency,
     maximumFractionDigits: 2,

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { ProductFilter } from '@/src/api/product.api';
 import { getCategories, getProductById as getProductByIdService, getProductsByCategory } from '@/src/services/catalog';
 import { fetchBestSellers, fetchFeaturedProducts } from '@/src/services/product.service';
 import { Product, ProductCategory } from '@/src/types/product';
@@ -20,6 +21,7 @@ interface LoadProductsOptions {
   append?: boolean;
   query?: string;
   categoryId?: string | null;
+  filter?: ProductFilter;
   silent?: boolean;
 }
 
@@ -43,12 +45,13 @@ interface ProductState {
   productsPage: number;
   productQuery: string;
   productCategoryId: string | null;
+  productFilter: ProductFilter;
   productsMeta: ProductsMetaState | null;
   errorMessage: string | null;
   loadHomeData: (options?: boolean | LoadHomeDataOptions) => Promise<void>;
   loadProducts: (options?: boolean | LoadProductsOptions) => Promise<void>;
   loadMoreProducts: () => Promise<void>;
-  setProductsFilters: (filters: { query?: string; categoryId?: string | null }) => Promise<void>;
+  setProductsFilters: (filters: { query?: string; categoryId?: string | null; filter?: ProductFilter }) => Promise<void>;
   getProductById: (productId: string, signal?: AbortSignal, forceRefresh?: boolean) => Promise<Product | null>;
   clearError: () => void;
 }
@@ -57,8 +60,18 @@ function normalizeQuery(value: string | undefined): string {
   return value?.trim() ?? '';
 }
 
-function buildProductsRequestKey(params: { categoryId: string | null; query: string; page: number; pageSize: number }): string {
-  return `${params.categoryId ?? 'all'}|${params.query}|${params.page}|${params.pageSize}`;
+function normalizeProductFilter(value: ProductFilter | undefined): ProductFilter {
+  return value ?? 'all';
+}
+
+function buildProductsRequestKey(params: {
+  categoryId: string | null;
+  query: string;
+  filter: ProductFilter;
+  page: number;
+  pageSize: number;
+}): string {
+  return `${params.categoryId ?? 'all'}|${params.query}|${params.filter}|${params.page}|${params.pageSize}`;
 }
 
 function mergeUniqueProducts(existing: Product[], incoming: Product[]): Product[] {
@@ -96,6 +109,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   productsPage: 1,
   productQuery: '',
   productCategoryId: null,
+  productFilter: 'all',
   productsMeta: null,
   errorMessage: null,
   async loadHomeData(options = false) {
@@ -146,6 +160,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     const current = get();
     const query = normalizeQuery(parsedOptions.query ?? current.productQuery);
     const categoryId = parsedOptions.categoryId ?? current.productCategoryId;
+    const filter = normalizeProductFilter(parsedOptions.filter ?? current.productFilter);
 
     const page = append ? current.productsPage + 1 : 1;
 
@@ -160,6 +175,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
     const requestKey = buildProductsRequestKey({
       categoryId,
       query,
+      filter,
       page,
       pageSize: PRODUCTS_PAGE_SIZE,
     });
@@ -188,6 +204,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
       const response = await getProductsByCategory({
         categoryId: categoryId ?? undefined,
         query: query || undefined,
+        filter,
         page,
         pageSize: PRODUCTS_PAGE_SIZE,
       });
@@ -204,6 +221,7 @@ export const useProductStore = create<ProductState>()((set, get) => ({
         productsPage: response.data.currentPage,
         productQuery: query,
         productCategoryId: categoryId ?? null,
+        productFilter: filter,
         productsMeta: {
           currentPage: response.data.currentPage,
           lastPage: response.data.lastPage,
@@ -231,15 +249,18 @@ export const useProductStore = create<ProductState>()((set, get) => ({
   async setProductsFilters(filters) {
     const query = normalizeQuery(filters.query);
     const categoryId = filters.categoryId ?? null;
+    const filter = normalizeProductFilter(filters.filter ?? get().productFilter);
 
     set({
       productQuery: query,
       productCategoryId: categoryId,
+      productFilter: filter,
     });
 
     await get().loadProducts({
       query,
       categoryId,
+      filter,
     });
   },
   async getProductById(productId, signal, forceRefresh = false) {

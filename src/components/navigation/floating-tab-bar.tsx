@@ -60,14 +60,13 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   }, [descriptors, state.routes]);
 
   const activeRouteKey = state.routes[state.index]?.key;
-  const activeVisibleIndex = Math.max(
-    0,
-    visibleRoutes.findIndex((item) => item.route.key === activeRouteKey),
-  );
+  const activeVisibleIndex = visibleRoutes.findIndex((item) => item.route.key === activeRouteKey);
+  const hasVisibleActiveRoute = activeVisibleIndex >= 0;
+  const safeActiveVisibleIndex = hasVisibleActiveRoute ? activeVisibleIndex : 0;
 
   const visibleCount = Math.max(visibleRoutes.length, 1);
   const tabWidth = barWidth > 0 ? barWidth / visibleCount : 0;
-  const targetBubbleLeft = tabWidth > 0 ? tabWidth * activeVisibleIndex + (tabWidth - BUBBLE_SIZE) / 2 : 0;
+  const targetBubbleLeft = tabWidth > 0 ? tabWidth * safeActiveVisibleIndex + (tabWidth - BUBBLE_SIZE) / 2 : 0;
 
   useEffect(() => {
     Animated.spring(bubbleTranslateX, {
@@ -89,7 +88,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
       <View style={styles.shell}>
         <View style={styles.shadowGlow} />
         <View style={styles.bar} onLayout={onBarLayout}>
-          {barWidth > 0 ? (
+          {barWidth > 0 && hasVisibleActiveRoute ? (
             <Animated.View style={[styles.notchCutout, { transform: [{ translateX: Animated.add(bubbleTranslateX, new Animated.Value(notchOffset)) }] }]} />
           ) : null}
 
@@ -152,21 +151,21 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           })}
         </View>
 
-        {barWidth > 0 && visibleRoutes[activeVisibleIndex] ? (
+        {barWidth > 0 && hasVisibleActiveRoute && visibleRoutes[safeActiveVisibleIndex] ? (
           <Animated.View style={[styles.activeBubbleWrap, { transform: [{ translateX: bubbleTranslateX }] }]}>
             <View style={styles.activeBubble}>
-              {visibleRoutes[activeVisibleIndex].descriptor.options.tabBarIcon?.({
+              {visibleRoutes[safeActiveVisibleIndex].descriptor.options.tabBarIcon?.({
                 focused: true,
                 color: '#FFFFFF',
                 size: 24,
               })}
             </View>
 
-            {(typeof visibleRoutes[activeVisibleIndex].descriptor.options.tabBarBadge === 'number' ||
-              typeof visibleRoutes[activeVisibleIndex].descriptor.options.tabBarBadge === 'string') ? (
+            {(typeof visibleRoutes[safeActiveVisibleIndex].descriptor.options.tabBarBadge === 'number' ||
+              typeof visibleRoutes[safeActiveVisibleIndex].descriptor.options.tabBarBadge === 'string') ? (
               <View style={styles.bubbleBadge}>
                 <Text style={styles.badgeText}>
-                  {toBadgeText(visibleRoutes[activeVisibleIndex].descriptor.options.tabBarBadge as string | number)}
+                  {toBadgeText(visibleRoutes[safeActiveVisibleIndex].descriptor.options.tabBarBadge as string | number)}
                 </Text>
               </View>
             ) : null}
@@ -179,7 +178,12 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
 
 const styles = StyleSheet.create({
   host: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingTop: BUBBLE_RISE,
+    backgroundColor: 'transparent',
     pointerEvents: 'box-none',
   },
   shell: {
@@ -192,12 +196,12 @@ const styles = StyleSheet.create({
     bottom: 2,
     height: 20,
     borderRadius: theme.radius.pill,
-    backgroundColor: 'rgba(8, 18, 36, 0.44)',
+    backgroundColor: 'transparent',
   },
   bar: {
     height: BAR_HEIGHT,
     borderRadius: 18,
-    backgroundColor: 'rgba(10, 22, 44, 0.7)',
+    backgroundColor: theme.colors.surfaceAlt,
     borderWidth: 1,
     borderColor: 'rgba(123, 182, 255, 0.26)',
     flexDirection: 'row',
@@ -210,7 +214,7 @@ const styles = StyleSheet.create({
     width: NOTCH_SIZE,
     height: NOTCH_SIZE,
     borderRadius: NOTCH_SIZE / 2,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
     zIndex: 2,
   },
   tabButton: {

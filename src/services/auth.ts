@@ -7,13 +7,14 @@ import {
   logout as logoutApi,
   me as meApi,
   register as registerApi,
+  updateMe as updateMeApi,
 } from '@/src/api/auth-api';
 import { API_ROUTES } from '@/src/api/routes';
 import { APP_CONFIG } from '@/src/constants/config';
 import { ServiceResult, api } from '@/src/services/api';
 import { getAccessToken, setAccessToken } from '@/src/services/api/auth-token';
 import { withDelay } from '@/src/services/helpers';
-import { AuthPayload, LoginRequest, RegisterRequest, RegisterResult, TradeUser } from '@/src/types/auth';
+import { AuthPayload, LoginRequest, RegisterRequest, RegisterResult, TradeUser, UpdateProfileRequest } from '@/src/types/auth';
 
 const TOKEN_KEY = 'auth_token';
 const supportsPushTokenEndpoint = ['1', 'true'].includes(
@@ -189,6 +190,7 @@ function mapBackendUser(user: BackendAuthUser, fallback?: Partial<TradeUser>): T
     readStringField(source, ['whatsapp', 'whatsapp_number', 'whats_app']) || fallback?.whatsapp || fallback?.phone,
   );
   const status = readStatusField(source, fallback?.status);
+  const address = readStringField(source, ['address', 'street_address']) || fallback?.address || '';
   const name =
     readStringField(source, ['name', 'full_name', 'customer_name', 'display_name']) ||
     fallback?.name ||
@@ -203,6 +205,7 @@ function mapBackendUser(user: BackendAuthUser, fallback?: Partial<TradeUser>): T
     phone,
     whatsapp,
     city,
+    address,
     status,
     email: email || undefined,
     permissions,
@@ -234,6 +237,7 @@ function mockUserFromIdentifier(identifier: string): TradeUser {
     phone,
     whatsapp: phone,
     city: 'Riyadh',
+    address: 'Default warehouse address',
     status,
     permissions: {
       canViewPrices: status === 'approved',
@@ -333,6 +337,7 @@ export async function register(payload: RegisterRequest): Promise<ServiceResult<
         phone: payload.phone,
         whatsapp: payload.whatsapp ?? payload.phone,
         city: payload.city,
+        address: payload.address,
         status: 'pending',
         permissions: {
           canViewPrices: false,
@@ -369,6 +374,7 @@ export async function register(payload: RegisterRequest): Promise<ServiceResult<
     phone: payload.phone.trim(),
     whatsapp: payload.whatsapp?.trim() || payload.phone.trim(),
     city: payload.city.trim(),
+    address: payload.address.trim(),
     status: 'pending',
     business_name: derivedBusinessName,
     companyName: derivedBusinessName,
@@ -399,6 +405,56 @@ export async function fetchCurrentUser(): Promise<ServiceResult<TradeUser>> {
     data: mapBackendUser(user, {
       status: 'pending',
       email: user.email || undefined,
+    }),
+    isMock: false,
+  };
+}
+
+export async function updateCurrentUserProfile(payload: UpdateProfileRequest): Promise<ServiceResult<TradeUser>> {
+  const normalizedEmail = payload.email.trim().toLowerCase();
+
+  if (APP_CONFIG.useMockApi) {
+    return {
+      data: await withDelay({
+        id: `usr_${normalizedEmail.replace(/[^a-z0-9]/gi, '').toLowerCase()}`,
+        name: payload.name.trim(),
+        business_name: companyFromEmail(normalizedEmail),
+        phone: normalizePhone(payload.phone.trim()),
+        whatsapp: normalizePhone((payload.whatsapp ?? payload.phone).trim()),
+        city: payload.city.trim(),
+        address: payload.address.trim(),
+        status: 'approved',
+        permissions: {
+          canViewPrices: true,
+          canCheckout: true,
+        },
+        email: normalizedEmail,
+        contactName: payload.name.trim(),
+        companyName: companyFromEmail(normalizedEmail),
+        approvalStatus: 'approved',
+      } satisfies TradeUser),
+      isMock: true,
+    };
+  }
+
+  const user = await updateMeApi({
+    name: payload.name.trim(),
+    email: normalizedEmail,
+    phone: payload.phone.trim(),
+    whatsapp: payload.whatsapp?.trim() || payload.phone.trim(),
+    city: payload.city.trim(),
+    address: payload.address.trim(),
+  });
+
+  return {
+    data: mapBackendUser(user, {
+      name: payload.name.trim(),
+      email: normalizedEmail,
+      phone: payload.phone.trim(),
+      whatsapp: payload.whatsapp?.trim() || payload.phone.trim(),
+      city: payload.city.trim(),
+      address: payload.address.trim(),
+      status: 'pending',
     }),
     isMock: false,
   };

@@ -12,6 +12,7 @@ export interface TradeUser {
   phone: string;
   whatsapp: string;
   city: string;
+  address?: string;
   status: AccountStatus;
   email?: string;
   permissions?: TradeUserPermissions;
@@ -47,4 +48,13 @@ export interface RegisterRequest {
   address: string;
   password: string;
   password_confirmation: string;
+}
+
+export interface UpdateProfileRequest {
+  name: string;
+  email: string;
+  phone: string;
+  whatsapp?: string;
+  city: string;
+  address: string;
 }

@@ -239,7 +239,7 @@ export const mockOrders: Order[] = [
     orderNumber: 'S3-000124',
     createdAt: '2026-02-05T10:20:00.000Z',
     status: 'shipped',
-    currency: 'USD',
+    currency: 'EGP',
     totalAmount: 694.2,
     invoice: {
       subtotal: 694.2,
@@ -294,7 +294,7 @@ export const mockOrders: Order[] = [
     orderNumber: 'S3-000126',
     createdAt: '2026-02-10T14:42:00.000Z',
     status: 'approved',
-    currency: 'USD',
+    currency: 'EGP',
     totalAmount: 1732.4,
     invoice: {
       subtotal: 1732.4,

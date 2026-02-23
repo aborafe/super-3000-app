@@ -44,18 +44,9 @@ export default function CartScreen() {
   const stackedBottomBar = width < 360;
 
   const contactAddress = useMemo(() => {
-    if (!user) {
-      return t('checkout.fallbackAddress');
-    }
-
-    const city = user.city && user.city !== 'N/A' ? user.city : null;
-    const primaryName = user.business_name || user.companyName || user.name || null;
-    const lines = [primaryName, city, user.phone, user.email].filter(
-      (line): line is string => Boolean(line && line.trim()),
-    );
-
-    return lines.length > 0 ? lines.join(', ') : t('checkout.fallbackAddress');
-  }, [t, user]);
+    const address = user?.address?.trim();
+    return address && address.length > 0 ? address : '';
+  }, [user?.address]);
 
   const summary = useMemo(
     () =>

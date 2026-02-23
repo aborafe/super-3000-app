@@ -1,6 +1,13 @@
 import { AxiosRequestConfig } from 'axios';
 
-import { listCategories, listProducts, getProduct, BackendCategory, BackendProduct } from '@/src/api';
+import {
+  listCategories,
+  listProducts,
+  getProduct,
+  BackendCategory,
+  BackendProduct,
+} from '@/src/api';
+import type { ProductFilter, ProductSort } from '@/src/api';
 import { APP_CONFIG } from '@/src/constants/config';
 import { ServiceResult } from '@/src/services/api';
 import { withDelay } from '@/src/services/helpers';
@@ -10,6 +17,8 @@ import { Product, ProductCategory, TierPrice } from '@/src/types/product';
 interface ProductsQuery {
   categoryId?: string;
   query?: string;
+  filter?: ProductFilter;
+  sort?: ProductSort;
   page?: number;
   pageSize?: number;
   signal?: AbortSignal;
@@ -25,22 +34,79 @@ export interface PaginatedProducts {
   lastPage: number;
 }
 
+function compareByNewest(a: Product, b: Product): number {
+  const aId = Number(a.id);
+  const bId = Number(b.id);
+
+  if (Number.isFinite(aId) && Number.isFinite(bId)) {
+    return bId - aId;
+  }
+
+  return 0;
+}
+
+function compareByBestSelling(a: Product, b: Product): number {
+  const bestSellerDelta = Number(b.bestSeller) - Number(a.bestSeller);
+  if (bestSellerDelta !== 0) {
+    return bestSellerDelta;
+  }
+
+  return compareByNewest(a, b);
+}
+
+function resolveSort(params: ProductsQuery): ProductSort {
+  if (params.sort) {
+    return params.sort;
+  }
+
+  switch (params.filter ?? 'all') {
+    case 'popular':
+    case 'best':
+      return 'best_selling';
+    case 'price':
+      return 'price_asc';
+    case 'new':
+    case 'all':
+    default:
+      return 'newest';
+  }
+}
+
+function sortProducts(products: Product[], params: ProductsQuery): Product[] {
+  const sort = resolveSort(params);
+
+  if (sort === 'best_selling') {
+    return [...products].sort(compareByBestSelling);
+  }
+
+  if (sort === 'price_asc') {
+    return [...products].sort((a, b) => a.basePrice - b.basePrice || compareByNewest(a, b));
+  }
+
+  if (sort === 'price_desc') {
+    return [...products].sort((a, b) => b.basePrice - a.basePrice || compareByNewest(a, b));
+  }
+
+  return [...products].sort(compareByNewest);
+}
+
 function filterProducts(products: Product[], params: ProductsQuery): Product[] {
   const query = params.query?.trim().toLowerCase() ?? '';
 
-  return products.filter((product) => {
+  const filtered = products.filter((product) => {
     const matchesCategory = params.categoryId ? product.categoryId === params.categoryId : true;
-    if (!query) {
-      return matchesCategory;
-    }
+    const matchesQuery =
+      query.length === 0 ||
+      product.sku.toLowerCase().includes(query) ||
+      product.name.toLowerCase().includes(query) ||
+      product.brand.toLowerCase().includes(query);
 
-    return (
-      matchesCategory &&
-      (product.sku.toLowerCase().includes(query) ||
-        product.name.toLowerCase().includes(query) ||
-        product.brand.toLowerCase().includes(query))
-    );
+    return matchesCategory && matchesQuery;
   });
+
+  const postFilter = (params.filter ?? 'all') === 'popular' ? filtered.filter((product) => product.bestSeller) : filtered;
+
+  return sortProducts(postFilter, params);
 }
 
 function paginateProducts(items: Product[], page: number, pageSize: number): PaginatedProducts {
@@ -290,6 +356,8 @@ export async function getProductsByCategory(params: ProductsQuery): Promise<Serv
     {
       category_id: params.categoryId,
       q: params.query,
+      filter: params.filter,
+      sort: params.sort,
       page,
       per_page: pageSize,
     },

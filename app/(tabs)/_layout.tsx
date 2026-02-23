@@ -18,6 +18,14 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primaryLight,
         tabBarInactiveTintColor: theme.colors.mutedBlue,
+        tabBarStyle: {
+          position: 'absolute',
+          backgroundColor: 'transparent',
+          borderTopWidth: 0,
+          elevation: 0,
+          shadowOpacity: 0,
+        },
+        tabBarBackground: () => null,
       }}>
       <Tabs.Screen
         name="index"

@@ -2,12 +2,15 @@ import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/src/constants/theme';
+import { useTranslation } from '@/src/i18n/use-translation';
 
 interface LogoMarkProps {
   compact?: boolean;
 }
 
 export function LogoMark({ compact = false }: LogoMarkProps) {
+  const { t, isArabic } = useTranslation();
+
   return (
     <View style={styles.row}>
       <View style={[styles.iconShell, compact ? styles.iconShellCompact : undefined]}>
@@ -18,8 +21,22 @@ export function LogoMark({ compact = false }: LogoMarkProps) {
         />
       </View>
       <View>
-        <Text style={[styles.title, compact ? styles.titleCompact : undefined]}>Super 3000</Text>
-        <Text style={[styles.subtitle, compact ? styles.subtitleCompact : undefined]}>TRADE</Text>
+        <Text
+          style={[
+            styles.title,
+            compact ? styles.titleCompact : undefined,
+            isArabic ? styles.titleArabic : undefined,
+          ]}>
+          {t('brand.title')}
+        </Text>
+        <Text
+          style={[
+            styles.subtitle,
+            compact ? styles.subtitleCompact : undefined,
+            isArabic ? styles.subtitleArabic : undefined,
+          ]}>
+          {t('brand.subtitle')}
+        </Text>
       </View>
     </View>
   );
@@ -66,6 +83,9 @@ const styles = StyleSheet.create({
   titleCompact: {
     fontSize: 18,
   },
+  titleArabic: {
+    letterSpacing: 0,
+  },
   subtitle: {
     color: theme.colors.primaryLight,
     fontFamily: theme.typography.heading,
@@ -75,5 +95,8 @@ const styles = StyleSheet.create({
   },
   subtitleCompact: {
     fontSize: 10,
+  },
+  subtitleArabic: {
+    letterSpacing: 0,
   },
 });

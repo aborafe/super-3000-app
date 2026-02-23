@@ -1,6 +1,6 @@
 import { OrderStatus } from '@/src/types/order';
 
-export type AppNotificationKind = 'order_status_changed' | 'new_order' | 'message' | 'generic';
+export type AppNotificationKind = 'order_status_changed' | 'order_payment' | 'new_order' | 'message' | 'generic';
 
 export interface AppNotification {
   id: string;
@@ -17,6 +17,9 @@ export interface AppNotification {
   orderNumber?: string;
   previousStatus?: OrderStatus;
   nextStatus?: OrderStatus;
+  paymentAmount?: number;
+  dueBefore?: number;
+  dueAfter?: number;
   route?: string;
 }
 

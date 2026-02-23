@@ -4,6 +4,12 @@ import { apiClient } from '@/src/api/client';
 import { API_ROUTES } from '@/src/api/routes';
 import { ApiEnvelope, ApiMeta } from '@/src/api/types';
 
+export const PRODUCT_FILTERS = ['all', 'popular', 'best', 'new', 'price'] as const;
+export type ProductFilter = (typeof PRODUCT_FILTERS)[number];
+
+export const PRODUCT_SORTS = ['newest', 'best_selling', 'price_asc', 'price_desc'] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
 export interface BackendProduct {
   id: string | number;
   name: string;
@@ -39,6 +45,8 @@ export interface ListProductsParams {
   per_page?: number;
   category_id?: string;
   q?: string;
+  filter?: ProductFilter;
+  sort?: ProductSort;
 }
 
 export async function listProducts(

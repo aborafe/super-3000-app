@@ -155,15 +155,17 @@ export function OrderConfirmSheet({
       return;
     }
 
+    const shippingAddress = normalizeValue(form.shippingAddress || form.address) || undefined;
+
     onConfirm({
       name: normalizeValue(form.name) || undefined,
       phone: normalizeValue(form.phone) || undefined,
       whatsapp: normalizeValue(form.whatsapp) || undefined,
       email: normalizeValue(form.email) || undefined,
       city: normalizeValue(form.city) || undefined,
-      address: normalizeValue(form.address || form.shippingAddress) || undefined,
-      shippingAddress: normalizeValue(form.shippingAddress || form.address) || undefined,
-      billingAddress: normalizeValue(form.billingAddress || form.shippingAddress || form.address) || undefined,
+      address: shippingAddress,
+      shippingAddress,
+      billingAddress: shippingAddress,
       notes: normalizeValue(form.notes) || undefined,
       billingPaymentMethod: normalizeValue(form.billingPaymentMethod) || 'cash',
     });
@@ -235,16 +237,14 @@ export function OrderConfirmSheet({
               <AppInput
                 label={t('checkoutConfirm.shippingAddress')}
                 value={form.shippingAddress}
-                onChangeText={(value) => setForm((prev) => ({ ...prev, shippingAddress: value }))}
+                onChangeText={(value) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    shippingAddress: value,
+                    billingAddress: value,
+                  }))
+                }
                 placeholder={t('checkoutConfirm.shippingAddressPlaceholder')}
-                multiline
-                numberOfLines={3}
-              />
-              <AppInput
-                label={t('checkoutConfirm.billingAddress')}
-                value={form.billingAddress}
-                onChangeText={(value) => setForm((prev) => ({ ...prev, billingAddress: value }))}
-                placeholder={t('checkoutConfirm.billingAddressPlaceholder')}
                 multiline
                 numberOfLines={3}
               />
@@ -353,4 +353,3 @@ const styles = StyleSheet.create({
     flex: 1.2,
   },
 });
-

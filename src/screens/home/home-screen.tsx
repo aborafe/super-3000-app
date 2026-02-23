@@ -51,7 +51,9 @@ export default function HomeScreen() {
   const { horizontalPadding, isSmallPhone, isTablet, listBottomPadding } = useAdaptiveLayout();
   const { t } = useTranslation();
   const [showQuickFilters, setShowQuickFilters] = useState(false);
+  const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
   const categoryCardWidth = isTablet ? 168 : isSmallPhone ? 124 : CATEGORY_CARD_WIDTH;
+  const isListView = viewMode === 'list';
 
   const refreshAll = useCallback(async () => {
     await Promise.all([
@@ -60,6 +62,7 @@ export default function HomeScreen() {
         silent: true,
         query: '',
         categoryId: null,
+        filter: 'all',
       }),
     ]);
   }, [loadHomeData, loadProducts]);
@@ -71,6 +74,7 @@ export default function HomeScreen() {
         refresh: true,
         query: '',
         categoryId: null,
+        filter: 'all',
       }),
     ]);
   }, [loadHomeData, loadProducts]);
@@ -244,6 +248,7 @@ export default function HomeScreen() {
             <ProductCard
               product={item}
               canViewPrice={canViewPrices}
+              layout={isListView ? 'list' : 'grid'}
               onPress={() => goToProduct(item.id)}
               onQuickAdd={() => quickAdd(item)}
             />
@@ -281,6 +286,16 @@ export default function HomeScreen() {
                   name="tune-variant"
                   size={21}
                   color={showQuickFilters ? theme.colors.textPrimary : theme.colors.primaryLight}
+                />
+              </Pressable>
+
+              <Pressable
+                onPress={() => setViewMode((mode) => (mode === 'card' ? 'list' : 'card'))}
+                style={styles.searchFilterButton}>
+                <MaterialCommunityIcons
+                  name={isListView ? 'view-grid-outline' : 'view-list-outline'}
+                  size={21}
+                  color={theme.colors.primaryLight}
                 />
               </Pressable>
             </View>
@@ -450,8 +465,8 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.bodyLg,
   },
   searchFilterButton: {
-    width: 56,
-    height: 56,
+    width: 35,
+    height: 40,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,

@@ -54,6 +54,7 @@ export default function ProductListScreen() {
     setProductsFilters({
       query: debouncedSku,
       categoryId: null,
+      filter: 'all',
     });
   }, [debouncedSku, isHydrated, setProductsFilters, token]);
 

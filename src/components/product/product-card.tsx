@@ -16,6 +16,7 @@ interface ProductCardProps {
   onPress: () => void;
   onQuickAdd?: () => void;
   compact?: boolean;
+  layout?: 'grid' | 'list';
 }
 
 function ProductCardComponent({
@@ -24,6 +25,7 @@ function ProductCardComponent({
   onPress,
   onQuickAdd,
   compact = false,
+  layout = 'grid',
 }: ProductCardProps) {
   const isLiked = useFavoritesStore((state) => state.favoriteIds.includes(product.id));
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
@@ -48,9 +50,12 @@ function ProductCardComponent({
   }));
 
   const likeColor = isLiked ? '#7CCBFF' : 'rgba(225, 239, 255, 0.88)';
+  const isList = layout === 'list';
+  const shouldStackFooter = !isList && Boolean(onQuickAdd);
 
   return (
-    <Animated.View style={[styles.card, compact ? styles.cardCompact : undefined, cardAnimatedStyle]}>
+    <Animated.View
+      style={[styles.card, compact ? styles.cardCompact : undefined, isList ? styles.cardList : undefined, cardAnimatedStyle]}>
       <Pressable
         onPress={onPress}
         onPressIn={() => {
@@ -58,10 +63,11 @@ function ProductCardComponent({
         }}
         onPressOut={() => {
           pressed.value = 0;
-        }}>
+        }}
+        style={isList ? styles.imageWrapList : undefined}>
         <Image
           source={{ uri: product.imageUrl }}
-          style={[styles.image, compact ? styles.imageCompact : undefined]}
+          style={[styles.image, compact ? styles.imageCompact : undefined, isList ? styles.imageList : undefined]}
           transition={130}
           contentFit="cover"
         />
@@ -76,18 +82,24 @@ function ProductCardComponent({
           />
         </Pressable>
       </Pressable>
-      <View style={styles.content}>
+      <View style={[styles.content, isList ? styles.contentList : undefined]}>
         <Text numberOfLines={1} style={styles.brand}>
           {product.brand}
         </Text>
-        <Text numberOfLines={2} style={styles.name}>
+        <Text numberOfLines={isList ? 1 : 2} style={[styles.name, isList ? styles.nameList : undefined]}>
           {product.name}
         </Text>
         <Text style={styles.sku}>{product.sku}</Text>
-        <View style={styles.footer}>
+        <View style={[styles.footer, shouldStackFooter ? styles.footerStack : undefined, isList ? styles.footerList : undefined]}>
           <PriceDisplay amount={product.basePrice} approved={canViewPrice} unit={product.unitLabel} />
           {onQuickAdd ? (
-            <Pressable onPress={onQuickAdd} style={styles.quickAdd}>
+            <Pressable
+              onPress={onQuickAdd}
+              style={[
+                styles.quickAdd,
+                shouldStackFooter ? styles.quickAddStacked : undefined,
+                isList ? styles.quickAddList : undefined,
+              ]}>
               <MaterialCommunityIcons name="cart-plus" size={14} color={theme.colors.textPrimary} />
               <Text style={styles.quickAddText}>{t('product.quickAdd')}</Text>
             </Pressable>
@@ -112,12 +124,29 @@ const styles = StyleSheet.create({
   cardCompact: {
     minHeight: 280,
   },
+  cardList: {
+    height: 132,
+    minHeight: 132,
+    maxHeight: 132,
+    flexDirection: 'row',
+  },
+  imageWrapList: {
+    width: 116,
+    height: '100%',
+    flexShrink: 0,
+  },
   image: {
     width: '100%',
     height: theme.card.heights.productImage,
   },
   imageCompact: {
     height: theme.card.heights.productImage - 8,
+  },
+  imageList: {
+    width: '100%',
+    height: '100%',
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
   },
   likeButton: {
     position: 'absolute',
@@ -138,6 +167,11 @@ const styles = StyleSheet.create({
     paddingVertical: theme.card.padding.normal,
     gap: 6,
   },
+  contentList: {
+    justifyContent: 'space-between',
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+  },
   brand: {
     ...theme.text.muted,
     textTransform: 'uppercase',
@@ -148,6 +182,9 @@ const styles = StyleSheet.create({
     fontFamily: theme.typography.heading,
     fontSize: 17,
   },
+  nameList: {
+    fontSize: 16,
+  },
   sku: {
     ...theme.text.sku,
     opacity: 0.82,
@@ -157,7 +194,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: theme.spacing.xs,
+    gap: theme.spacing.sm,
+    minWidth: 0,
+  },
+  footerStack: {
+    alignItems: 'stretch',
+    flexDirection: 'column',
+  },
+  footerList: {
+    marginTop: 4,
   },
   quickAdd: {
     flexDirection: 'row',
@@ -171,6 +216,13 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(123, 180, 255, 0.35)',
     backgroundColor: 'rgba(59, 130, 246, 0.35)',
     ...theme.shadow.soft,
+  },
+  quickAddStacked: {
+    width: '100%',
+  },
+  quickAddList: {
+    minHeight: 30,
+    paddingHorizontal: 8,
   },
   quickAddText: {
     fontFamily: theme.typography.heading,

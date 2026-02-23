@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
+import { Card } from '@/src/components/Card';
 import { AppScreen } from '@/src/components/layout/app-screen';
 import { OrderCard } from '@/src/components/product/order-card';
 import { EmptyState } from '@/src/components/ui/empty-state';
@@ -15,6 +16,7 @@ import { useRealtimeRefresh } from '@/src/hooks/use-realtime-refresh';
 import { useTranslation } from '@/src/i18n/use-translation';
 import { useAuthStore } from '@/src/store/authStore';
 import { useOrdersStore } from '@/src/store/orders.store';
+import { formatCurrency } from '@/src/utils/format';
 
 function OrdersSkeleton() {
   return (
@@ -22,6 +24,17 @@ function OrdersSkeleton() {
       <SkeletonBlock height={theme.card.heights.order} style={styles.skeletonBlock} />
       <SkeletonBlock height={theme.card.heights.order} style={styles.skeletonBlock} />
       <SkeletonBlock height={theme.card.heights.order} style={styles.skeletonBlock} />
+    </View>
+  );
+}
+
+function SummaryItem({ label, value, danger = false }: { label: string; value: string; danger?: boolean }) {
+  return (
+    <View style={styles.summaryItem}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.summaryValue, danger ? styles.summaryValueDanger : undefined]}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -39,6 +52,22 @@ export default function OrdersScreen() {
   const { canViewPrices } = useApproval();
   const { horizontalPadding, listBottomPadding } = useAdaptiveLayout();
   const { t } = useTranslation();
+
+  const summary = useMemo(() => {
+    const currency = orders[0]?.currency || 'EGP';
+    const totalInvoicesValue = orders.reduce((sum, order) => {
+      const invoiceTotal = Number(order.invoice.total);
+      return sum + (Number.isFinite(invoiceTotal) ? invoiceTotal : order.totalAmount);
+    }, 0);
+    const debtValue = orders.reduce((sum, order) => sum + Math.max(0, Number(order.invoice.dueAmount) || 0), 0);
+
+    return {
+      ordersCount: orders.length,
+      totalInvoicesValue,
+      debtValue,
+      currency,
+    };
+  }, [orders]);
 
   useRealtimeRefresh(() => loadOrders({ silent: true }), {
     enabled: Boolean(isHydrated && token),
@@ -70,8 +99,20 @@ export default function OrdersScreen() {
           />
         )}
         ListHeaderComponent={
-          <View>
+          <View style={styles.headerWrap}>
             <ScreenTitle title={t('orders.title')} subtitle={t('orders.subtitle')} />
+            <Card style={styles.summaryCard}>
+              <SummaryItem label={t('orders.summaryCount')} value={`${summary.ordersCount}`} />
+              <SummaryItem
+                label={t('orders.summaryTotalValue')}
+                value={canViewPrices ? formatCurrency(summary.totalInvoicesValue, summary.currency) : t('orderCard.hiddenAmount')}
+              />
+              <SummaryItem
+                label={t('orders.summaryDebt')}
+                value={canViewPrices ? formatCurrency(summary.debtValue, summary.currency) : t('orderCard.hiddenAmount')}
+                danger={canViewPrices && summary.debtValue > 0}
+              />
+            </Card>
           </View>
         }
         ListEmptyComponent={
@@ -131,5 +172,38 @@ const styles = StyleSheet.create({
   },
   footerSpace: {
     height: theme.spacing.xl + 48,
+  },
+  headerWrap: {
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  summaryCard: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+  },
+  summaryItem: {
+    flex: 1,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(123, 180, 255, 0.28)',
+    backgroundColor: 'rgba(11, 32, 59, 0.68)',
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+    gap: 6,
+  },
+  summaryLabel: {
+    fontFamily: theme.typography.body,
+    color: '#B9CEE8',
+    fontSize: 12,
+  },
+  summaryValue: {
+    fontFamily: theme.typography.heading,
+    color: theme.colors.textPrimary,
+    fontSize: theme.typography.bodyMd,
+  },
+  summaryValueDanger: {
+    color: '#FCA5A5',
   },
 });

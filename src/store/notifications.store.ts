@@ -34,16 +34,40 @@ function isOrderStatusKind(typeValue?: string): boolean {
   return normalized.includes('order') && normalized.includes('status');
 }
 
+function isOrderPaymentKind(typeValue?: string): boolean {
+  if (!typeValue) {
+    return false;
+  }
+
+  const normalized = typeValue.toLowerCase();
+  return normalized.includes('payment') && normalized.includes('order');
+}
+
+function toNumberValue(value: unknown): number | undefined {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : undefined;
+}
+
 function buildRemoteNotification(input: RemoteNotificationInput): AppNotification {
   const data = input.data;
   const orderId = parseOrderIdFromNotificationData(data);
   const orderNumber = pickString(data, ['order_no', 'orderNumber', 'order_number']);
-  const nextStatus = toOrderStatus(data?.status ?? data?.next_status ?? data?.to_status);
-  const previousStatus = toOrderStatus(data?.previous_status ?? data?.from_status ?? data?.old_status);
+  const nextStatus = toOrderStatus(data?.status ?? data?.next_status ?? data?.to_status ?? data?.to);
+  const previousStatus = toOrderStatus(data?.previous_status ?? data?.from_status ?? data?.old_status ?? data?.from);
+  const paymentAmount = toNumberValue(data?.payment_amount ?? data?.paymentAmount);
+  const dueBefore = toNumberValue(data?.due_before ?? data?.dueBefore);
+  const dueAfter = toNumberValue(data?.due_after ?? data?.dueAfter ?? data?.remaining_due ?? data?.due_amount);
   const route = parseRouteFromNotificationData(data);
   const requestedKind = pickString(data, ['type', 'notification_type'])?.toLowerCase();
-  const kind =
-    (isOrderStatusKind(requestedKind) || orderId || nextStatus ? 'order_status_changed' : 'generic') satisfies AppNotification['kind'];
+  const kind = (
+    isOrderStatusKind(requestedKind) || nextStatus
+      ? 'order_status_changed'
+      : isOrderPaymentKind(requestedKind)
+        ? 'order_payment'
+        : orderId
+          ? 'new_order'
+          : 'generic'
+  ) satisfies AppNotification['kind'];
 
   return {
     id: input.id || `remote-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -56,6 +80,9 @@ function buildRemoteNotification(input: RemoteNotificationInput): AppNotificatio
     orderNumber,
     previousStatus,
     nextStatus,
+    paymentAmount,
+    dueBefore,
+    dueAfter,
     route,
   };
 }

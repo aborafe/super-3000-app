@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 
 import { Card } from '@/src/components/Card';
@@ -10,99 +9,64 @@ import { LogoMark } from '@/src/components/ui/logo-mark';
 import { MetalButton } from '@/src/components/ui/metal-button';
 import { ScreenTitle } from '@/src/components/ui/screen-title';
 import { theme } from '@/src/constants/theme';
+import { useApproval } from '@/src/hooks/use-approval';
+import { useRealtimeRefresh } from '@/src/hooks/use-realtime-refresh';
 import { useTranslation } from '@/src/i18n/use-translation';
-import { uploadVerificationDocument } from '@/src/services/auth';
 import { useAuthStore } from '@/src/store/authStore';
 import { useCartStore } from '@/src/store/cartStore';
 import { useOrdersStore } from '@/src/store/orders.store';
-import { useToastStore } from '@/src/store/toastStore';
-import { formatCompactToken } from '@/src/utils/format';
+import { formatCurrency } from '@/src/utils/format';
 
 export default function ProfileScreen() {
   const user = useAuthStore((state) => state.user);
-  const pushToken = useAuthStore((state) => state.pushToken);
+  const token = useAuthStore((state) => state.token);
+  const isHydrated = useAuthStore((state) => state.isHydrated);
   const logout = useAuthStore((state) => state.logout);
   const cartItemsCount = useCartStore((state) => state.items.length);
-  const ordersCount = useOrdersStore((state) => state.orders.length);
-  const showToast = useToastStore((state) => state.showToast);
+  const orders = useOrdersStore((state) => state.orders);
+  const loadOrders = useOrdersStore((state) => state.loadOrders);
+  const { canViewPrices } = useApproval();
   const { language, setLanguage, t } = useTranslation();
-  const [documentUri, setDocumentUri] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
 
-  async function pickFromGallery() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      showToast({
-        tone: 'error',
-        title: t('profile.permissionNeededTitle'),
-        message: t('profile.galleryPermissionMessage'),
-      });
-      return;
-    }
+  useRealtimeRefresh(() => loadOrders({ silent: true }), {
+    enabled: Boolean(isHydrated && token),
+  });
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets[0]?.uri) {
-      setDocumentUri(result.assets[0].uri);
-    }
-  }
-
-  async function takePhoto() {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      showToast({
-        tone: 'error',
-        title: t('profile.permissionNeededTitle'),
-        message: t('profile.cameraPermissionMessage'),
-      });
-      return;
-    }
-
-    const result = await ImagePicker.launchCameraAsync({
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets[0]?.uri) {
-      setDocumentUri(result.assets[0].uri);
-    }
-  }
-
-  async function uploadDocument() {
-    if (!documentUri) {
-      return;
-    }
-
-    setIsUploading(true);
-    const response = await uploadVerificationDocument({
-      uri: documentUri,
-      mimeType: 'image/jpeg',
-      fileName: `verification_${Date.now()}.jpg`,
-    });
-    setIsUploading(false);
-
-    showToast({
-      tone: 'success',
-      title: t('profile.uploadComplete'),
-      message: t('profile.documentReference', { uploadId: response.data.uploadId }),
-      durationMs: 2200,
-    });
-  }
+  const ordersCount = orders.length;
+  const debtSnapshot = useMemo(() => {
+    const totalDebt = orders.reduce((sum, order) => sum + Math.max(0, Number(order.invoice.dueAmount) || 0), 0);
+    return {
+      totalDebt,
+      currency: orders[0]?.currency || 'EGP',
+    };
+  }, [orders]);
 
   return (
     <AppScreen scroll>
-      <ScreenTitle title={t('profile.title')} subtitle={t('profile.subtitle')} />
+      <ScreenTitle
+        title={t('profile.title')}
+        subtitle={t('profile.subtitle')}
+        rightNode={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('profile.editAction')}
+            onPress={() => router.push('/profile/edit')}
+            style={({ pressed }) => [styles.editButton, pressed ? styles.editButtonPressed : undefined]}>
+            <MaterialCommunityIcons name="pencil-outline" size={20} color={theme.colors.textPrimary} />
+          </Pressable>
+        }
+      />
 
       <Card style={styles.heroCard}>
         <LogoMark compact />
         <View style={styles.userMeta}>
           <Text style={styles.name}>{user?.name ?? t('profile.defaultUser')}</Text>
           <Text style={styles.company}>{user?.business_name ?? t('profile.defaultCompany')}</Text>
+          <Text selectable style={styles.info}>{t('profile.email')}: {user?.email ?? '-'}</Text>
           <Text style={styles.info}>{t('profile.phone')}: {user?.phone ?? '-'}</Text>
           <Text style={styles.info}>{t('profile.whatsapp')}: {user?.whatsapp ?? '-'}</Text>
           <Text style={styles.info}>{t('profile.city')}: {user?.city ?? '-'}</Text>
+          <Text style={styles.info}>{t('profile.address')}: {user?.address ?? '-'}</Text>
         </View>
       </Card>
 
@@ -110,12 +74,15 @@ export default function ProfileScreen() {
         <Text style={styles.cardTitle}>{t('profile.accountSnapshot')}</Text>
         <Row label={t('profile.openCartSkus')} value={`${cartItemsCount}`} />
         <Row label={t('profile.totalOrders')} value={`${ordersCount}`} />
-        {/* <Row label={t('profile.authToken')} value={token ? formatCompactToken(token) : t('profile.unavailable')} mono /> */}
         <Row
+          label={t('profile.totalDebt')}
+          value={canViewPrices ? formatCurrency(debtSnapshot.totalDebt, debtSnapshot.currency) : t('orderCard.hiddenAmount')}
+        />
+        {/* <Row
           label={t('profile.pushToken')}
           value={pushToken ? formatCompactToken(pushToken) : t('profile.notRegistered')}
           mono
-        />
+        /> */}
       </Card>
 
       <Card style={styles.card}>
@@ -137,31 +104,6 @@ export default function ProfileScreen() {
             </Text>
           </Pressable>
         </View>
-      </Card>
-
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>{t('profile.documentUploadTitle')}</Text>
-        <Text style={styles.helper}>{t('profile.documentUploadHelper')}</Text>
-        <View style={styles.uploadActions}>
-          <Pressable onPress={pickFromGallery} style={styles.actionButton}>
-            <Text style={styles.actionLabel}>{t('profile.pickFromGallery')}</Text>
-            
-          </Pressable>
-          <Pressable onPress={takePhoto} style={styles.actionButton}>
-            <Text style={styles.actionLabel}>{t('profile.takePhoto')}</Text>
-          </Pressable>
-        </View>
-        {documentUri ? (
-          <Image source={{ uri: documentUri }} style={styles.previewImage} contentFit="cover" transition={120} />
-        ) : null}
-        <MetalButton
-          style={styles.uploadButton}
-          variant="accent"
-          label={documentUri ? t('profile.uploadDocument') : t('profile.selectDocumentFirst')}
-          onPress={uploadDocument}
-          disabled={!documentUri}
-          loading={isUploading}
-        />
       </Card>
 
       <MetalButton
@@ -188,6 +130,19 @@ function Row({ label, value, mono = false }: { label: string; value: string; mon
 }
 
 const styles = StyleSheet.create({
+  editButton: {
+    width: 40,
+    height: 40,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: 'rgba(10, 24, 45, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editButtonPressed: {
+    opacity: 0.8,
+  },
   heroCard: {
     marginTop: theme.spacing.sm,
     marginBottom: theme.spacing.md,
@@ -244,11 +199,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: theme.spacing.sm,
   },
-  uploadActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.sm,
-  },
   languageRow: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
@@ -274,32 +224,5 @@ const styles = StyleSheet.create({
   languageLabelActive: {
     fontFamily: theme.typography.heading,
     color: theme.colors.accent,
-  },
-  actionButton: {
-    flex: 1,
-    minWidth: 132,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.sm,
-    backgroundColor: 'rgba(14, 40, 69, 0.74)',
-    alignItems: 'center',
-  },
-  actionLabel: {
-    fontFamily: theme.typography.body,
-    color: theme.colors.primaryLight,
-    fontSize: theme.typography.bodySm,
-  },
-  previewImage: {
-    marginTop: theme.spacing.md,
-    width: '100%',
-    height: 180,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  uploadButton: {
-    marginTop: theme.spacing.md,
   },
 });

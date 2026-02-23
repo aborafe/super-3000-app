@@ -10,9 +10,10 @@ import {
   logoutRemote,
   register as registerService,
   setToken,
+  updateCurrentUserProfile,
 } from '@/src/services/auth';
 import { setAccessToken } from '@/src/services/api/auth-token';
-import { LoginRequest, RegisterRequest, TradeUser } from '@/src/types/auth';
+import { LoginRequest, RegisterRequest, TradeUser, UpdateProfileRequest } from '@/src/types/auth';
 import { useNotificationsStore } from '@/src/store/notifications.store';
 
 const USER_KEY = 'super3000-user';
@@ -57,6 +58,7 @@ interface AuthStoreState {
   bootstrapAuth: () => Promise<void>;
   login: (payload: LoginRequest) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<boolean>;
+  updateProfile: (payload: UpdateProfileRequest) => Promise<boolean>;
   logout: (options?: { remote?: boolean; clearDeviceState?: boolean }) => Promise<void>;
   setPushToken: (pushToken: string | null) => Promise<void>;
   markNotificationsPrompted: () => Promise<void>;
@@ -279,6 +281,32 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       set({
         isSubmitting: false,
         error: resolveErrorMessage(error, 'Registration failed. Please retry in a moment.'),
+        notice: null,
+      });
+      return false;
+    }
+  },
+  async updateProfile(payload) {
+    set({ isSubmitting: true, error: null, notice: null });
+    try {
+      const response = await updateCurrentUserProfile(payload);
+      const user = normalizeUser(response.data);
+
+      await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
+
+      set({
+        user,
+        isSubmitting: false,
+        isMockSession: response.isMock,
+        error: null,
+        notice: null,
+      });
+
+      return true;
+    } catch (error) {
+      set({
+        isSubmitting: false,
+        error: resolveErrorMessage(error, 'Unable to update profile. Please try again.'),
         notice: null,
       });
       return false;

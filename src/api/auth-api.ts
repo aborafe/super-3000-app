@@ -14,6 +14,7 @@ export interface BackendAuthUser {
   business_name?: string | null;
   whatsapp?: string | null;
   city?: string | null;
+  address?: string | null;
   status?: string | null;
   approval_status?: string | null;
   is_active?: boolean;
@@ -49,6 +50,15 @@ export interface RegisterApiPayload {
 
 export interface BackendRegisterPayload {
   customer: BackendAuthUser;
+}
+
+export interface UpdateProfileApiPayload {
+  name: string;
+  email: string;
+  phone: string;
+  whatsapp?: string;
+  city: string;
+  address: string;
 }
 
 function toRecord(value: unknown): UnknownRecord | null {
@@ -223,6 +233,19 @@ export async function logout(config?: AxiosRequestConfig): Promise<void> {
 export async function me(config?: AxiosRequestConfig): Promise<BackendAuthUser> {
   const response = await apiClient.get<ApiEnvelope<BackendAuthUser | { user: BackendAuthUser }> | UnknownRecord>(
     API_ROUTES.auth.me,
+    {
+      skipGlobalLoader: true,
+      ...(config ?? {}),
+    } as AxiosRequestConfig,
+  );
+
+  return parseProfilePayload(response.data);
+}
+
+export async function updateMe(payload: UpdateProfileApiPayload, config?: AxiosRequestConfig): Promise<BackendAuthUser> {
+  const response = await apiClient.patch<ApiEnvelope<BackendAuthUser | { user: BackendAuthUser }> | UnknownRecord>(
+    API_ROUTES.auth.me,
+    payload,
     {
       skipGlobalLoader: true,
       ...(config ?? {}),
