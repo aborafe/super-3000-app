@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
@@ -47,6 +48,7 @@ export function useNotificationsRuntime() {
   const pushSyncInFlightRef = useRef(false);
   const pusherRef = useRef<PusherLike | null>(null);
   const subscribedChannelsRef = useRef<string[]>([]);
+  const isExpoGo = Constants.appOwnership === 'expo';
 
   const canConnectRealtime = useMemo(
     () => Boolean(APP_CONFIG.realtime.enabled && APP_CONFIG.realtime.appKey && APP_CONFIG.realtime.authEndpoint),
@@ -78,7 +80,7 @@ export function useNotificationsRuntime() {
   }, [setSnapshot, token]);
 
   useEffect(() => {
-    if (!isHydrated || !token) {
+    if (!isHydrated || !token || isExpoGo) {
       return undefined;
     }
 
@@ -90,7 +92,7 @@ export function useNotificationsRuntime() {
     return () => {
       clearInterval(timer);
     };
-  }, [isHydrated, refreshNotifications, token]);
+  }, [isExpoGo, isHydrated, refreshNotifications, token]);
 
   useEffect(() => {
     if (!isHydrated || !token || !pushToken || pushSyncInFlightRef.current) {
@@ -109,7 +111,7 @@ export function useNotificationsRuntime() {
   }, [isHydrated, pushToken, token]);
 
   useEffect(() => {
-    if (!isHydrated || !token) {
+    if (!isHydrated || !token || isExpoGo) {
       return undefined;
     }
 
@@ -122,7 +124,7 @@ export function useNotificationsRuntime() {
     return () => {
       subscription.remove();
     };
-  }, [isHydrated, refreshNotifications, token]);
+  }, [isExpoGo, isHydrated, refreshNotifications, token]);
 
   useEffect(() => {
     if (!isHydrated || !token || !canConnectRealtime || !realtimeChannel) {
@@ -213,7 +215,7 @@ export function useNotificationsRuntime() {
   }, [canConnectRealtime, isHydrated, realtimeChannel, token, upsertNotification]);
 
   useEffect(() => {
-    if (!isHydrated || !token) {
+    if (!isHydrated || !token || isExpoGo) {
       return undefined;
     }
 
@@ -285,5 +287,5 @@ export function useNotificationsRuntime() {
       receivedSubscription?.remove();
       responseSubscription?.remove();
     };
-  }, [ingestRemoteNotification, isHydrated, markAsRead, token]);
+  }, [ingestRemoteNotification, isExpoGo, isHydrated, markAsRead, token]);
 }

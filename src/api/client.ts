@@ -8,6 +8,7 @@ import { normalizeApiError } from '@/src/utils/api-error';
 
 type InternalRequestConfig = {
   _retriedOnce?: boolean;
+  _retriedWithBaseFallback?: boolean;
   skipGlobalLoader?: boolean;
   skip401Handler?: boolean;
   suppressErrorLog?: boolean;
@@ -77,6 +78,33 @@ function normalizeApiRequestUrl(url: string | undefined): string | undefined {
   return rewriteApiVersion(url);
 }
 
+const apiBaseCandidates = (() => {
+  const candidates = Array.isArray(APP_CONFIG.apiBaseUrls) ? APP_CONFIG.apiBaseUrls : [APP_CONFIG.apiBaseUrl];
+  return [...new Set(candidates.map((candidate) => normalizeApiBaseUrl(candidate)).filter((candidate): candidate is string => Boolean(candidate)))];
+})();
+
+let activeApiBaseUrl = apiBaseCandidates[0] ?? normalizeApiBaseUrl(APP_CONFIG.apiBaseUrl);
+
+function setActiveApiBaseUrl(baseUrl: string | undefined): void {
+  const normalized = normalizeApiBaseUrl(baseUrl);
+  if (!normalized) {
+    return;
+  }
+
+  activeApiBaseUrl = normalized;
+}
+
+function pickFallbackApiBase(currentBaseUrl: string | undefined): string | null {
+  const normalizedCurrent = normalizeApiBaseUrl(currentBaseUrl);
+  const filtered = normalizedCurrent ? apiBaseCandidates.filter((candidate) => candidate !== normalizedCurrent) : apiBaseCandidates;
+  if (filtered.length === 0) {
+    return null;
+  }
+
+  const preferred = filtered.find((candidate) => candidate !== activeApiBaseUrl);
+  return preferred ?? filtered[0] ?? null;
+}
+
 function shouldRetryNetworkGet(error: unknown): boolean {
   const requestConfig = (error as { config?: InternalRequestConfig })?.config;
   const method = (error as { config?: { method?: string } })?.config?.method?.toUpperCase();
@@ -93,6 +121,25 @@ function normalizeRequestPath(url: string | undefined): string {
 function isSessionProbeRequest(url: string | undefined): boolean {
   const path = normalizeRequestPath(url);
   return path === '/me' || path.endsWith('/me');
+}
+
+function shouldRetryWithFallbackBase(
+  error: unknown,
+  config: InternalAxiosRequestConfig & InternalRequestConfig,
+): boolean {
+  const method = config.method?.toUpperCase() ?? 'GET';
+  const hasResponse = Boolean((error as { response?: unknown })?.response);
+  const errorCode = (error as { code?: string })?.code;
+  if (hasResponse || errorCode === 'ERR_CANCELED' || config._retriedWithBaseFallback) {
+    return false;
+  }
+
+  if (method === 'GET') {
+    return true;
+  }
+
+  const path = normalizeRequestPath(config.url);
+  return path.endsWith('/auth/login') || path.endsWith('/auth/register') || isSessionProbeRequest(path);
 }
 
 async function validateActiveSession(): Promise<boolean> {
@@ -121,7 +168,7 @@ async function validateActiveSession(): Promise<boolean> {
 }
 
 export const apiClient = axios.create({
-  baseURL: normalizeApiBaseUrl(APP_CONFIG.apiBaseUrl),
+  baseURL: activeApiBaseUrl,
   timeout: 10000,
   headers: {
     Accept: 'application/json',
@@ -131,7 +178,7 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const internalConfig = config as InternalAxiosRequestConfig & InternalRequestConfig;
-  internalConfig.baseURL = normalizeApiBaseUrl(internalConfig.baseURL);
+  internalConfig.baseURL = normalizeApiBaseUrl(internalConfig.baseURL ?? activeApiBaseUrl ?? APP_CONFIG.apiBaseUrl);
   internalConfig.url = normalizeApiRequestUrl(internalConfig.url);
   const token = getAccessToken();
   const method = internalConfig.method?.toUpperCase() ?? 'GET';
@@ -151,6 +198,7 @@ apiClient.interceptors.response.use(
     const internalConfig = response.config as InternalAxiosRequestConfig & InternalRequestConfig;
     const method = internalConfig.method?.toUpperCase() ?? 'GET';
     const shouldTrackGlobalLoading = !internalConfig.skipGlobalLoader && method !== 'GET';
+    setActiveApiBaseUrl(internalConfig.baseURL);
 
     if (shouldTrackGlobalLoading) {
       useLoadingStore.getState().decrement();
@@ -171,6 +219,25 @@ apiClient.interceptors.response.use(
 
     if (shouldTrackGlobalLoading) {
       useLoadingStore.getState().decrement();
+    }
+
+    if (shouldRetryWithFallbackBase(error, requestConfig)) {
+      const fallbackBase = pickFallbackApiBase(requestConfig.baseURL);
+      if (fallbackBase) {
+        requestConfig._retriedWithBaseFallback = true;
+
+        if (__DEV__) {
+          const requestedUrl = requestConfig.url ?? '';
+          console.warn(`[API] Switching base URL to ${fallbackBase} for ${method} ${requestedUrl}`);
+        }
+
+        return apiClient.request({
+          ...(axiosLikeError.config ?? {}),
+          baseURL: fallbackBase,
+          _retriedWithBaseFallback: true,
+          _retriedOnce: true,
+        } as InternalAxiosRequestConfig & InternalRequestConfig);
+      }
     }
 
     if (shouldRetryNetworkGet(error)) {

@@ -12,6 +12,7 @@ import {
   setToken,
   updateCurrentUserProfile,
 } from '@/src/services/auth';
+import { APP_CONFIG } from '@/src/constants/config';
 import { setAccessToken } from '@/src/services/api/auth-token';
 import { LoginRequest, RegisterRequest, TradeUser, UpdateProfileRequest } from '@/src/types/auth';
 import { useNotificationsStore } from '@/src/store/notifications.store';
@@ -36,6 +37,10 @@ function resolveErrorMessage(error: unknown, fallback: string): string {
       normalized.includes('login token verification failed')
     ) {
       return 'تعذر تسجيل الدخول حالياً. تأكد من أن API يعمل على /api/v2 ثم أعد المحاولة.';
+    }
+
+    if (normalized.includes('network error') || normalized.includes('network request failed')) {
+      return `تعذر الاتصال بالسيرفر (${APP_CONFIG.apiBaseUrl}). تأكد أن الهاتف والكمبيوتر على نفس الشبكة وأن Laravel يعمل على 0.0.0.0:8000.`;
     }
 
     return message;
