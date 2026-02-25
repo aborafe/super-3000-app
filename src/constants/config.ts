@@ -27,23 +27,35 @@ const liveSyncIntervalMs = Number.isFinite(Number(liveSyncIntervalRaw))
   : 8000;
 const realtimePort = Number.isFinite(Number(realtimePortRaw)) ? Number(realtimePortRaw) : undefined;
 const realtimeScheme = realtimeSchemeRaw === 'ws' || realtimeSchemeRaw === 'wss' ? realtimeSchemeRaw : 'wss';
-const canonicalApiBaseUrl = 'http://192.168.1.10:8000/api/v2';
+const defaultApiBaseUrls = [
+  'https://super3000-dashbord.a2zenon.com/api/v2',
+];
 
-function resolveApiBaseUrl(value: string | undefined): string {
+function normalizeApiBaseUrl(value: string | undefined): string | null {
   const trimmed = value?.trim();
   if (!trimmed) {
-    return canonicalApiBaseUrl;
+    return null;
   }
 
   try {
     const url = new URL(trimmed);
     return `${url.protocol}//${url.host}/api/v2`;
   } catch {
-    return canonicalApiBaseUrl;
+    return null;
   }
 }
 
-const fallbackApiBase = resolveApiBaseUrl(configuredApiBaseUrl);
+function resolveApiBaseCandidates(configuredValue: string | undefined): string[] {
+  const configured = normalizeApiBaseUrl(configuredValue);
+  const defaults = defaultApiBaseUrls
+    .map((value) => normalizeApiBaseUrl(value))
+    .filter((value): value is string => Boolean(value));
+  const ordered = configured ? [configured, ...defaults] : defaults;
+  return [...new Set(ordered)];
+}
+
+const apiBaseUrls = resolveApiBaseCandidates(configuredApiBaseUrl);
+const fallbackApiBase = apiBaseUrls[0] ?? defaultApiBaseUrls[0];
 
 function resolveApiOrigin(apiBaseUrl: string): string | null {
   try {
@@ -63,6 +75,7 @@ const realtimeAuthEndpoint =
 export const APP_CONFIG = {
   appName: 'Super 3000 Trade',
   apiBaseUrl: fallbackApiBase,
+  apiBaseUrls,
   useMockApi: isDevelopment && useMockApiByEnv,
   disableRegister: isRegisterExplicitlyDisabled,
   liveSyncIntervalMs,
